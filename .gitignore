@@ -13,3 +13,12 @@ build/
 dist/
 *.egg-info/
 .claude/
+
+# local launcher with this computer's path
+Start Astro Agent.cmd
+
+# personal files dropped into the folder
+/*.jpeg
+/*.jpg
+/*.png
+/*.heic

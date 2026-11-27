@@ -25,6 +25,18 @@ its digital signature), installs it for your user, sets up a private environment
 agent in your browser. Afterwards, start it from the **Astro Agent** desktop icon or by typing
 `astroagent` in a new terminal.
 
+## Updates
+
+When a new version is published, Astro Agent shows a gold bar at the top:
+**⬆ Astro Agent x.y is available — Update now / Later**. *Update now* opens a window that downloads
+the new release, checks its SHA-256 checksum, installs it and starts the agent again. The rule book,
+settings, API key and reports are kept. You can also run `astroagent update`, or simply paste the
+install line again. Turn the notice off or check by hand in **Settings → Updates**.
+
+Publishing a new version (for the maintainer): raise `__version__` in `astroagent/__init__.py`,
+commit and push, then run `python tools/publish_release.py`. The release ZIP is built from committed
+files only, so the ToolKit and the rules built from it can never be included.
+
 ## First start
 
 1. **Settings → Rule book:** choose the *Prediction ToolKit* `.xlsx` (ask the person who shared

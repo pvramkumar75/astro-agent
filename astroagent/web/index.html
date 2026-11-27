@@ -10,9 +10,9 @@
 <body>
 <div class="sky" aria-hidden="true"></div>
 <header class="top">
-  <div class="brand">
+  <div class="brand" title="Astro Agent">
     <svg class="wheel" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46"/><circle cx="50" cy="50" r="30"/><g id="spokes"></g><text x="50" y="58" text-anchor="middle">ॐ</text></svg>
-    <div><h1>Astro Agent</h1><p>Krishnamurti Paddhati · rule-book astrology</p></div>
+    <div><h1>Astro Agent <span id="ver" class="ver"></span></h1><p>Krishnamurti Paddhati · rule-book astrology</p></div>
   </div>
   <div id="person" class="person muted">No chart yet</div>
 </header>
@@ -28,6 +28,7 @@
   <button data-tab="settings">⚙ Settings</button>
 </nav>
 
+<div id="update-bar" class="update-bar" hidden><span id="update-text"></span><button id="update-now" class="primary">Update now</button><button id="update-later">Later</button></div>
 <div id="banner" class="banner" hidden></div>
 
 <main>
@@ -205,6 +206,12 @@
         <div class="row"><input id="rbPass" type="password" placeholder="Passphrase"><button id="rbGo">Unlock</button></div>
       </div>
       <div id="rbOut"></div>
+    </div>
+    <div class="card">
+      <h2>Updates</h2>
+      <label class="check"><input type="checkbox" id="uAuto"> Tell me when a new version of Astro Agent is available</label>
+      <div class="row buttons"><button id="uCheck">Check now</button></div>
+      <div id="uOut"></div>
     </div>
   </div>
 </section>

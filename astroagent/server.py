@@ -12,7 +12,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 from . import (__version__, agent, ai, chart as charts, config, dasha, documents, extras, paths, places,
-               predict, report, rulebook, service, svg, timing)
+               predict, report, rulebook, service, svg, timing, updates)
 
 WEB = paths.PACKAGE / "web"
 STATIC = {"app.js": "text/javascript", "app.css": "text/css", "report.css": "text/css"}
@@ -54,7 +54,26 @@ def _blob(item):
 
 def api_status(_body):
     return {"version": __version__, "rulebook": rulebook.status(), "ai": ai.public_settings(),
-            "pdf": bool(report.find_browser())}
+            "pdf": bool(report.find_browser()), "update": updates.status()}
+
+
+def api_update_check(_body):
+    updates.check(force=True)
+    return updates.status()
+
+
+def api_update_settings(body):
+    data = config.load()
+    data["update_check"] = bool(body.get("enabled"))
+    config.save(data)
+    return updates.status()
+
+
+def api_update_run(_body):
+    updates.run_update()
+    # step aside so the installer can replace the files; it starts the new version itself
+    threading.Timer(4.0, lambda: SERVER and SERVER.shutdown()).start()
+    return {"started": True}
 
 
 def api_chart(body):
@@ -223,7 +242,9 @@ def api_job(body):
 ROUTES = {"status": api_status, "chart": api_chart, "periods": api_periods, "timing": api_timing,
           "ruling": api_ruling, "ask": api_ask, "places": api_places, "rulebook": api_rulebook,
           "unlock": api_unlock, "settings": api_settings, "models": api_models, "test-ai": api_test_ai,
-          "documents": api_documents, "forget": api_forget, "report": api_report, "job": api_job}
+          "documents": api_documents, "forget": api_forget, "report": api_report, "job": api_job,
+          "update-check": api_update_check, "update-settings": api_update_settings, "update-run": api_update_run}
+SERVER = None
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -314,9 +335,11 @@ class Handler(BaseHTTPRequestHandler):
 
 def create(port=7719):
     """Bind to the preferred port, or any free one."""
+    global SERVER
     for candidate in (port, port + 1, port + 2, 0):
         try:
-            return Server(("127.0.0.1", candidate), Handler)
+            SERVER = Server(("127.0.0.1", candidate), Handler)
+            return SERVER
         except OSError:
             continue
     raise OSError("No free port is available.")

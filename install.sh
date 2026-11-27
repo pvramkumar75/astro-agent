@@ -48,13 +48,30 @@ printf '\n  ✦ Astro Agent installer ✦\n\n'
 PY=$(find_python) || { install_python; PY=$(find_python) || { say "Python could not be started."; exit 1; }; }
 say "Using $($PY --version)"
 
-say "Downloading Astro Agent..."
 mkdir -p "$HOME_DIR"
 tmp=$(mktemp -d)
-curl -fsSL "https://github.com/$REPO/archive/refs/heads/$BRANCH.tar.gz" | tar -xz -C "$tmp"
+api=$(curl -fsSL -H "User-Agent: astroagent-installer" "https://api.github.com/repos/$REPO/releases/latest" 2>/dev/null || true)
+zip_url=$(printf '%s' "$api" | grep -o '"browser_download_url": *"[^"]*AstroAgent_v[^"]*\.zip"' | sed 's/.*"\(https[^"]*\)"/\1/' | head -n 1)
+sum_url=$(printf '%s' "$api" | grep -o '"browser_download_url": *"[^"]*SHA256SUMS\.txt"' | sed 's/.*"\(https[^"]*\)"/\1/' | head -n 1)
+if [ -n "$zip_url" ] && [ -n "$sum_url" ]; then
+  name=$(basename "$zip_url")
+  say "Downloading Astro Agent ($name)..."
+  curl -fsSL "$zip_url" -o "$tmp/$name"
+  expected=$(curl -fsSL "$sum_url" | grep "$name" | awk '{print $1}' | tr 'A-F' 'a-f')
+  if command -v sha256sum >/dev/null; then actual=$(sha256sum "$tmp/$name" | awk '{print $1}')
+  else actual=$(shasum -a 256 "$tmp/$name" | awk '{print $1}'); fi
+  [ -n "$expected" ] && [ "$expected" = "$actual" ] || { say "Checksum mismatch - the download was refused."; rm -rf "$tmp"; exit 1; }
+  say "Checksum verified."
+  (cd "$tmp" && "$PY" -c "import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall('.')" "$name" && rm -f "$name")
+else
+  say "Downloading Astro Agent (latest code)..."
+  curl -fsSL "https://github.com/$REPO/archive/refs/heads/$BRANCH.tar.gz" | tar -xz -C "$tmp"
+fi
+pkill -f "$VENV/bin/python -m astroagent" 2>/dev/null || true
 if [ -f "$APP/astroagent/data/rulebook.json.gz" ]; then cp "$APP/astroagent/data/rulebook.json.gz" "$tmp/rulebook.json.gz"; fi
 rm -rf "$APP"
-mv "$tmp"/astro-agent-* "$APP"
+src=$(find "$tmp" -mindepth 1 -maxdepth 1 -type d | head -n 1)
+mv "$src" "$APP"
 if [ -f "$tmp/rulebook.json.gz" ]; then mv "$tmp/rulebook.json.gz" "$APP/astroagent/data/"; fi
 rm -rf "$tmp"
 

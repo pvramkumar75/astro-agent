@@ -1,5 +1,7 @@
-# Astro Agent installer for Windows.
+# Astro Agent installer and updater for Windows.
 # Run in PowerShell:  irm https://raw.githubusercontent.com/pvramkumar75/astro-agent/main/install.ps1 | iex
+# Installs the latest GitHub release after checking its SHA-256 checksum. Running it again updates in place;
+# the rule book, settings, API key and reports (kept in %APPDATA%\AstroAgent) are never touched.
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -68,10 +70,36 @@ if (-not $py) {
 $pyArgs = @($py | Select-Object -Skip 1)
 Say ("Using " + (& $py[0] @($pyArgs + @('--version'))))
 
-Say 'Downloading Astro Agent...'
 New-Item -ItemType Directory -Force $Home_ | Out-Null
-$zip = Join-Path $env:TEMP 'astro-agent.zip'
-Invoke-WebRequest "https://github.com/$Repo/archive/refs/heads/$Branch.zip" -OutFile $zip -UseBasicParsing
+$zip = Join-Path $env:TEMP ('astro-agent-' + [guid]::NewGuid() + '.zip')
+$release = $null
+try { $release = Invoke-RestMethod "https://api.github.com/repos/$Repo/releases/latest" -Headers @{ 'User-Agent' = 'astroagent-installer' } } catch { }
+$zipAsset = if ($release) { $release.assets | Where-Object { $_.name -like 'AstroAgent_v*.zip' } | Select-Object -First 1 }
+$sumAsset = if ($release) { $release.assets | Where-Object { $_.name -eq 'SHA256SUMS.txt' } | Select-Object -First 1 }
+if ($zipAsset -and $sumAsset) {
+    Say "Downloading Astro Agent $($release.tag_name)..."
+    Invoke-WebRequest $zipAsset.browser_download_url -OutFile $zip -UseBasicParsing
+    $sums = (Invoke-WebRequest $sumAsset.browser_download_url -UseBasicParsing).Content
+    if ($sums -is [byte[]]) { $sums = [Text.Encoding]::UTF8.GetString($sums) }
+    $expected = ($sums -split "`n" | Where-Object { $_ -match [regex]::Escape($zipAsset.name) } | ForEach-Object { ($_ -split '\s+')[0] }) | Select-Object -First 1
+    $actual = (Get-FileHash $zip -Algorithm SHA256).Hash
+    if (-not $expected -or $actual -ne $expected.Trim().ToUpper()) {
+        Remove-Item $zip -Force
+        throw "Checksum mismatch - the download was refused (expected $expected, got $actual)."
+    }
+    Say 'Checksum verified.'
+} else {
+    Say 'Downloading Astro Agent (latest code)...'
+    Invoke-WebRequest "https://github.com/$Repo/archive/refs/heads/$Branch.zip" -OutFile $zip -UseBasicParsing
+}
+
+# stop the copy being updated (only this installation, never other programs)
+$full = [IO.Path]::GetFullPath($Venv).TrimEnd('\') + '\'
+Get-CimInstance Win32_Process -Filter "Name='python.exe' OR Name='pythonw.exe'" -ErrorAction SilentlyContinue |
+    Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith($full, [StringComparison]::OrdinalIgnoreCase) -and $_.CommandLine -match '-m astroagent' } |
+    ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+Start-Sleep -Milliseconds 800
+
 $unpack = Join-Path $env:TEMP ('astro-agent-' + [guid]::NewGuid())
 Expand-Archive $zip $unpack -Force
 $source = Get-ChildItem $unpack | Select-Object -First 1
@@ -112,6 +140,12 @@ foreach ($dir in @([Environment]::GetFolderPath('Desktop'), [Environment]::GetFo
 Write-Host ''
 Write-Host '  ✓ Astro Agent is installed.' -ForegroundColor Green
 Write-Host '    Start it any time from the "Astro Agent" desktop icon, or type  astroagent  in a new terminal.'
+if ($env:ASTROAGENT_UPDATING) {
+    # started from the Update now button: the open browser page reloads by itself
+    Start-Process $launcher -ArgumentList '--no-browser' -WindowStyle Minimized
+    Write-Host '    The new version has started. You can close this window.'
+    return
+}
 Write-Host '    On first start, load the Prediction ToolKit .xlsx in Settings.'
 Write-Host ''
 & $launcher

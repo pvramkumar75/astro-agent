@@ -364,7 +364,38 @@ $("#rbGo").addEventListener("click", (e) => busy(e.target, async () => {
   renderStatus(Object.assign(state.status, { rulebook: r.rulebook })); $("#rbOut").innerHTML = "<p class='found'>Rules unlocked.</p>";
 }));
 
-async function refresh() { renderStatus(await api("status")); }
+// ---------------------------------------------------------------- updates
+let updateLater = sessionStorage.getItem("astro-update-later") || "";
+function renderUpdate(u) {
+  $("#ver").textContent = "v" + u.current;
+  $("#uAuto").checked = u.enabled;
+  const show = u.available && u.available.version !== updateLater;
+  $("#update-bar").hidden = !show;
+  if (show) $("#update-text").textContent = `⬆ Astro Agent ${u.available.version} is available (you have ${u.current}).`;
+}
+$("#update-later").addEventListener("click", () => {
+  updateLater = (state.status.update.available || {}).version || "";
+  sessionStorage.setItem("astro-update-later", updateLater); $("#update-bar").hidden = true;
+});
+$("#update-now").addEventListener("click", (e) => busy(e.target, async () => {
+  if (state.status.update.developer) throw new Error("This is the developer copy (a git folder). Update it with: git pull");
+  if (!confirm("Update Astro Agent now? A window opens, downloads the new version and starts it again. Your rule book, settings, API key and reports are kept.")) return;
+  await api("update-run");
+  banner("Updating… follow the new window. This page will reload when the new version starts.");
+  setTimeout(() => location.reload(), 45000);
+}));
+$("#uAuto").addEventListener("change", async (e) => {
+  try { const u = await api("update-settings", { enabled: e.target.checked }); state.status.update = u; renderUpdate(u); banner("Saved."); }
+  catch (err) { banner(err.message, true); }
+});
+$("#uCheck").addEventListener("click", (e) => busy(e.target, async () => {
+  const u = await api("update-check"); state.status.update = u; updateLater = ""; renderUpdate(u);
+  $("#uOut").innerHTML = u.available ? `<p class="found">Version ${esc(u.available.version)} is available. Use the Update now button at the top.</p>`
+    : `<p class="muted">You have the latest version (${esc(u.current)}).</p>`;
+}));
+
+async function refresh() { renderStatus(await api("status")); renderUpdate(state.status.update); }
+setInterval(async () => { try { const s = await api("status"); state.status.update = s.update; renderUpdate(s.update); } catch (e) { /* agent stopped */ } }, 30 * 60 * 1000);
 
 // ---------------------------------------------------------------- start
 (async () => {
