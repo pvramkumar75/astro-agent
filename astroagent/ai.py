@@ -175,8 +175,12 @@ def _openai_style(cfg, system, prompt, attachments, max_tokens):
     payload = {"model": cfg["model"],
                "messages": [{"role": "system", "content": system}, {"role": "user", "content": content}]}
     payload["max_completion_tokens" if cfg["name"] == "openai" else "max_tokens"] = max_tokens
+    # The rule engine has already reasoned; the model only writes. Hidden "thinking" would use up
+    # the output allowance and leave no text, so it is switched off where the provider allows.
     if cfg["name"] == "sarvam":
-        payload["reasoning_effort"] = "low"
+        payload["reasoning_effort"] = None  # Sarvam: null turns reasoning off
+    elif cfg["name"] == "deepseek":
+        payload["thinking"] = {"type": "disabled"}
     try:
         data = _call(cfg, cfg["base"] + "/chat/completions", payload)
     except AIError as error:
@@ -201,10 +205,17 @@ def complete(system, prompt, attachments=(), max_tokens=8000, provider=None):
     if not cfg["model"]:
         raise AIError("Pick a model for %s in AI Settings." % cfg["label"])
     send = _anthropic if cfg["name"] == "anthropic" else _openai_style
-    text, cut = send(cfg, system, prompt, list(attachments), max_tokens)
-    text = re.sub(r"(?s)<think>.*?</think>", "", text).strip()
+    text, cut = "", False
+    for limit in (max_tokens, min(32000, max_tokens * 3)):
+        text, cut = send(cfg, system, prompt, list(attachments), limit)
+        # drop any reasoning the model wrote into its answer, finished or cut off
+        text = re.sub(r"(?s)<think>.*?(</think>|$)", "", text).strip()
+        if text or not cut:
+            break
     if not text:
-        raise AIError("The AI returned no text%s." % (" (output limit reached)" if cut else ""))
+        raise AIError("The AI used its whole output allowance without writing an answer%s. Try a model "
+                      "without 'thinking' (for Sarvam: sarvam-105b-conversations) in Settings."
+                      % (" (output limit reached)" if cut else ""))
     return text
 
 

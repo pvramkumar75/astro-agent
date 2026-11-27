@@ -260,9 +260,15 @@ function drawCusp() {
 // ---------------------------------------------------------------- ask
 $("#askForm").addEventListener("submit", (e) => {
   e.preventDefault();
+  $("#answer").innerHTML = `<p class="progress">Judging the rules${$("#askAI").checked ? " and asking the AI to word the answer" : ""}…</p>`;
+  banner("");
   busy($("#askForm button"), async () => {
-    const r = await api("ask", { question: $("#question").value, details: state.details, options: state.options, use_ai: $("#askAI").checked });
-    $("#answer").innerHTML = `<div class="answer">${esc(r.answer).replace(/\n/g, "<br>")}${r.written_by ? `<p class="muted">Worded by ${esc(r.written_by)} from the rule results below.</p>` : ""}</div>` +
+    let r;
+    try {
+      r = await api("ask", { question: $("#question").value, details: state.details, options: state.options, use_ai: $("#askAI").checked });
+    } catch (err) { $("#answer").innerHTML = ""; throw err; }
+    $("#answer").innerHTML = (r.ai_error ? `<p class="banner err">${esc(r.ai_error)}</p>` : "") +
+      `<div class="answer">${esc(r.answer).replace(/\n/g, "<br>")}${r.written_by ? `<p class="muted">Worded by ${esc(r.written_by)} from the rule results below.</p>` : ""}</div>` +
       r.results.map((m) => `<details class="matter" open><summary><span class="id">${m.id}</span><span class="nm">${esc(m.name)}</span>${pill(m.verdict, m.adverse)}</summary><div class="body">
         <div class="chain">${m.chain.map((l) => `<p>${esc(l)}</p>`).join("")}</div>${m.cautions.map((c) => `<p class="muted">⚠ ${esc(c)}</p>`).join("")}
         ${m.adverse ? "" : periodsHtml(m.periods)}${algorithmHtml(m.algorithm)}</div></details>`).join("");

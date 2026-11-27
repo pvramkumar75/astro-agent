@@ -100,9 +100,14 @@ def ask(question, details, options=None, use_ai=False, language="English"):
                               for w in r["periods"]]} for r in results]
         blob = json.dumps(facts, ensure_ascii=False)
         system = report._SYSTEM % re.sub(r"[^A-Za-z ()-]", "", language)[:40]
-        text = ai.complete(system, "QUESTION: %s\nFACTS: %s\n\nAnswer the question in 2 to 5 short "
-                           "paragraphs. If these facts do not answer it, say so."
-                           % (question[:800], blob), max_tokens=3000)
+        try:
+            text = ai.complete(system, "QUESTION: %s\nFACTS: %s\n\nAnswer the question in 2 to 5 short "
+                               "paragraphs. If these facts do not answer it, say so."
+                               % (question[:800], blob), max_tokens=4000)
+        except ai.AIError as error:
+            # the rule-book answer stands on its own; say why the AI wording is missing
+            return {"answer": answer, "results": results, "written_by": None,
+                    "ai_error": "The AI could not word this answer (%s). The rule-book answer is shown instead." % error}
         allowed = set(re.findall(r"\b[MRJ]\d+\b", blob))
         years = set(re.findall(r"\b(?:19|20)\d\d\b", blob + question))
         answer, problems = report._check(text, allowed, years)
