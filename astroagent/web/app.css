@@ -100,6 +100,16 @@ td.c, th.c { text-align: center; }
 .progress { margin-top: 12px; font-family: var(--serif); color: var(--maroon); }
 .progress::before { content: "✺ "; display: inline-block; animation: spin 2s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+.ev-row { display: grid; grid-template-columns: 2fr 1fr 2fr auto; gap: 8px; align-items: end; margin: 6px 0; }
+.ev-row button { padding: 6px 10px; }
+@media (max-width: 700px) { .ev-row { grid-template-columns: 1fr 1fr; } }
+.band { border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; margin: 10px 0; background: #fffdf8; }
+.band.best { border: 2px solid var(--gold); background: #fff8e4; }
+.band h3 { margin: 0 0 6px; } .band .meter { height: 8px; background: #eee3c8; border-radius: 4px; overflow: hidden; margin: 4px 0 8px; }
+.band .meter i { display: block; height: 100%; background: linear-gradient(90deg, var(--saffron), var(--gold)); }
+.timeline { display: flex; gap: 1px; align-items: flex-end; height: 70px; margin: 10px 0 2px; }
+.timeline span { flex: 1; background: var(--gold); border-radius: 2px 2px 0 0; min-width: 2px; }
+.timeline span.rec { background: var(--maroon); }
 .kv { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; font-size: 14px; } .kv b { color: var(--maroon); font-weight: 600; }
 /* chart */
 .kpchart { width: 100%; height: auto; font-family: var(--sans); }

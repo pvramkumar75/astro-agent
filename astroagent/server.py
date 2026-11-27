@@ -12,7 +12,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 from . import (__version__, agent, ai, chart as charts, config, dasha, documents, extras, paths, places,
-               predict, report, rulebook, service, svg, timing, updates)
+               predict, rectify, report, rulebook, service, svg, timing, updates)
 
 WEB = paths.PACKAGE / "web"
 STATIC = {"app.js": "text/javascript", "app.css": "text/css", "report.css": "text/css"}
@@ -129,6 +129,14 @@ def api_ask(body):
                      config.load()["language"])
 
 
+def api_rectify(body):
+    return rectify.rectify(_details(body), body.get("events") or [], body.get("window", 30), body.get("step", 1))
+
+
+def api_event_types(_body):
+    return {"types": rectify.event_types()}
+
+
 def api_places(body):
     return {"places": places.search(body.get("q", ""))}
 
@@ -242,7 +250,7 @@ def api_job(body):
 ROUTES = {"status": api_status, "chart": api_chart, "periods": api_periods, "timing": api_timing,
           "ruling": api_ruling, "ask": api_ask, "places": api_places, "rulebook": api_rulebook,
           "unlock": api_unlock, "settings": api_settings, "models": api_models, "test-ai": api_test_ai,
-          "documents": api_documents, "forget": api_forget, "report": api_report, "job": api_job,
+          "documents": api_documents, "rectify": api_rectify, "event-types": api_event_types, "forget": api_forget, "report": api_report, "job": api_job,
           "update-check": api_update_check, "update-settings": api_update_settings, "update-run": api_update_run}
 SERVER = None
 

@@ -366,6 +366,66 @@ $("#rbGo").addEventListener("click", (e) => busy(e.target, async () => {
   $("#rbOut").innerHTML = "<p class='found'>✓ Rules unlocked. You won't be asked again. Go to Birth details to cast a chart.</p>";
 }));
 
+// ---------------------------------------------------------------- birth-time rectification
+let eventTypes = [];
+function evRow(ev = {}) {
+  const row = document.createElement("div");
+  row.className = "ev-row";
+  row.innerHTML = `<label>Event <select class="evKind">${eventTypes.map((t) => `<option value="${t.kind}">${esc(t.label)}</option>`).join("")}</select></label>
+    <label>Date (optional) <input class="evDate" placeholder="2003-05, or empty if unknown"></label>
+    <label>Note (optional) <input class="evNote" placeholder="e.g. joined a bank"></label>
+    <button type="button" class="evDel" title="Delete this event">✕</button>`;
+  if (ev.kind) row.querySelector(".evKind").value = ev.kind;
+  row.querySelector(".evDate").value = ev.date || "";
+  row.querySelector(".evNote").value = ev.note || "";
+  row.querySelector(".evDel").onclick = () => { row.parentNode.removeChild(row); saveEvents(); };
+  row.addEventListener("change", saveEvents);
+  $("#evRows").appendChild(row);
+}
+const readEvents = () => $$("#evRows .ev-row").map((r) => ({ kind: r.querySelector(".evKind").value, date: r.querySelector(".evDate").value.trim(), note: r.querySelector(".evNote").value.trim() }));
+const saveEvents = () => localStorage.setItem("astro-events", JSON.stringify(readEvents()));
+$("#evAdd").addEventListener("click", () => evRow());
+async function loadEventTypes() {
+  eventTypes = (await api("event-types")).types;
+  const saved = JSON.parse(localStorage.getItem("astro-events") || "[]");
+  (saved.length ? saved : [{}, {}, {}]).forEach(evRow);
+}
+
+function bandHtml(b, i) {
+  const pct = Math.round(b.score * 100);
+  const range = b.from === b.to ? b.from : `${b.from} – ${b.to}`;
+  return `<div class="band ${i === 0 ? "best" : ""}"><h3>${i === 0 ? "★ " : ""}${range}${b.contains_recorded ? " <span class='pill v-none'>recorded time</span>" : ""}</h3>
+    <div class="meter"><i style="width:${pct}%"></i></div>
+    <p>Fit <b>${pct}%</b> · Lagna ${esc(b.lagna)} · Sub lords of cusps 1–12: ${b.subs.join(" ")}</p>
+    ${table(["Event", "Date", "Cusp → sub lord / star lord", "Promise", "Dasa – Bhukti – Antara", "Fit"], b.events.map((e) => [esc(e.event), e.date,
+      `${e.cusp} → ${N[e.csl]} / ${N[e.sl]}`, Math.round(e.promise * 100) + "%",
+      e.lords.length ? e.lords.map((l) => (l.signifies ? "✓ " : "✗ ") + N[l.lord]).join(" – ") : "<span class='muted'>no date</span>", Math.round(e.fit * 100) + "%"]))}
+    <button data-usetime="${b.suggested}" data-usedate="${b.date}">Use ${b.suggested}${b.date !== state.rectDate ? " (" + b.date + ")" : ""}</button></div>`;
+}
+$("#evRun").addEventListener("click", (e) => busy(e.target, async () => {
+  const { details } = readForm();
+  if (!details.date || !details.time || !details.lat || !details.tz) throw new Error("Fill in the birth date, time and place on the Birth details tab first.");
+  const events = readEvents();
+  if (events.length < 3) throw new Error("Add at least three events or facts.");
+  saveEvents();
+  const r = await api("rectify", { details: { ...details, kind: "birth" }, events, window: +$("#evWindow").value, step: +$("#evStep").value });
+  state.rectDate = details.date;
+  const max = Math.max(...r.timeline.map((b) => b.score));
+  const bars = r.timeline.map((b) => `<span class="${b.contains_recorded ? "rec" : ""}" style="height:${Math.max(4, Math.round((b.score / max) * 100))}%" title="${b.from}–${b.to}: ${Math.round(b.score * 100)}%"></span>`).join("");
+  const top = r.bands.slice(0, 4);
+  $("#evOut").innerHTML = `<div class="answer">${esc(r.verdict)}</div>
+    <p class="muted">How well each time fits, from ${r.timeline[0].from} to ${r.timeline.at(-1).to} (maroon bar = recorded ${r.recorded}):</p><div class="timeline">${bars}</div>
+    <h3>Best-fitting times</h3>${top.map((b, i) => bandHtml(b, i)).join("")}
+    ${top.some((b) => b.contains_recorded) ? "" : "<h3>Your recorded time</h3>" + bandHtml(r.recorded_band, 9)}
+    <p class="muted">Rectification narrows the time; it cannot prove it. When fits are close, prefer the time nearest the recorded one, and confirm with the ruling planets on the Timing tab when you can.</p>`;
+}));
+$("#evOut").addEventListener("click", (e) => {
+  const t = e.target.dataset.usetime; if (!t) return;
+  form.time.value = t; form.date.value = e.target.dataset.usedate;
+  banner(`Birth time set to ${t}. Casting the chart again…`);
+  form.requestSubmit();
+});
+
 // ---------------------------------------------------------------- updates
 let updateLater = sessionStorage.getItem("astro-update-later") || "";
 function renderUpdate(u) {
@@ -403,6 +463,7 @@ setInterval(async () => { try { const s = await api("status"); state.status.upda
 (async () => {
   try {
     await refresh();
+    loadEventTypes().catch(() => {});
     const last = JSON.parse(localStorage.getItem("astro-last") || "null");
     if (last) {
       for (const [k, v] of Object.entries(last.details)) if (form[k] && v) form[k].value = v;

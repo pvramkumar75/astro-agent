@@ -19,6 +19,7 @@
 
 <nav class="tabs" role="tablist">
   <button data-tab="details" class="on">✦ Birth details</button>
+  <button data-tab="rectify">⟲ Birth time</button>
   <button data-tab="chart" disabled>☉ Chart</button>
   <button data-tab="predictions" disabled>☽ Predictions</button>
   <button data-tab="cusps" disabled>⌂ Cusps</button>
@@ -78,6 +79,22 @@
       <div id="docList"></div>
       <div id="docFound"></div>
     </div>
+  </div>
+</section>
+
+<section id="tab-rectify" class="tab">
+  <div class="card">
+    <h2>Correct the birth time from life events</h2>
+    <p class="muted">A few minutes of birth time can change the cusp sub lords and every prediction. List events that really happened; the agent tries every minute around the recorded time and keeps the times whose cusp sub lords promise these events and, where you give a date, whose Dasa – Bhukti – Antara periods were running then (the toolkit's "BTR using Life Events").</p>
+    <p class="muted">It uses the birth details on the Birth details tab. Month and year are enough; an exact date is better. You can also list facts without a date (married, two children, own house): they test the promise only. Three is the minimum; five or more, with some dates, is best.</p>
+    <div id="evRows"></div>
+    <div class="row buttons"><button id="evAdd">+ Add event</button></div>
+    <div class="row">
+      <label>Search ± minutes <select id="evWindow"><option>15</option><option selected>30</option><option>60</option><option>90</option></select></label>
+      <label>Step <select id="evStep"><option value="1" selected>1 minute</option><option value="0.5">30 seconds</option></select></label>
+    </div>
+    <button class="primary" id="evRun">Find the best birth time</button>
+    <div id="evOut"></div>
   </div>
 </section>
 
