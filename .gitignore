@@ -3,7 +3,7 @@
 *.xls
 *.pdf
 astroagent/data/rulebook.json.gz
-astroagent/data/rulebook.sealed
+# (astroagent/data/rulebook.sealed IS published: it is encrypted and needs the passphrase)
 
 __pycache__/
 *.pyc

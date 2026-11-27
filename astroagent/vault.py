@@ -12,7 +12,9 @@ ROUNDS = 600_000
 
 
 def _keys(passphrase, salt):
-    raw = hashlib.pbkdf2_hmac("sha256", passphrase.strip().encode("utf-8"), salt, ROUNDS, 64)
+    # forgive capital letters, spaces and dashes: "ABCD EFGH" == "abcd-efgh"
+    phrase = "".join(ch for ch in passphrase.lower() if ch.isalnum())
+    raw = hashlib.pbkdf2_hmac("sha256", phrase.encode("utf-8"), salt, ROUNDS, 64)
     return raw[:32], raw[32:]
 
 
@@ -42,5 +44,5 @@ def open_sealed(blob, passphrase):
     body, tag = blob[:-32], blob[-32:]
     enc_key, mac_key = _keys(passphrase, body[5:21])
     if not hmac.compare_digest(tag, hmac.new(mac_key, body, hashlib.sha256).digest()):
-        raise ValueError("Wrong passphrase.")
+        raise ValueError("Wrong passphrase. Check it with the person who shared Astro Agent with you.")
     return _stream(enc_key, body[21:])

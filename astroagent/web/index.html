@@ -199,12 +199,12 @@
     <div class="card">
       <h2>Rule book</h2>
       <div id="rbState"></div>
-      <p class="muted">Load the Prediction ToolKit (.xlsx). The rules are converted and stored inside the agent, so the file is not needed afterwards.</p>
-      <label class="drop"><input type="file" id="rbFile" accept=".xlsx" hidden><span>⇪ Choose the ToolKit .xlsx</span></label>
       <div id="rbUnlock" hidden>
-        <p class="muted">Or unlock the rules bundled with this copy using the passphrase from the person who shared it.</p>
-        <div class="row"><input id="rbPass" type="password" placeholder="Passphrase"><button id="rbGo">Unlock</button></div>
+        <p><b>The rules come with this copy, locked.</b> Type the passphrase you were given (once only).</p>
+        <div class="row"><input id="rbPass" type="password" autocomplete="off" placeholder="e.g. abcd-efgh-…"><button id="rbGo" class="primary">Unlock</button></div>
       </div>
+      <p class="muted">Or load the Prediction ToolKit (.xlsx) directly. The rules are converted and stored inside the agent, so the file is not needed afterwards.</p>
+      <label class="drop"><input type="file" id="rbFile" accept=".xlsx" hidden><span>⇪ Choose the ToolKit .xlsx</span></label>
       <div id="rbOut"></div>
     </div>
     <div class="card">

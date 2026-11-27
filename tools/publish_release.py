@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from astroagent import __version__  # noqa: E402
 
-PRIVATE = re.compile(r"\.(xlsx|xls|pdf|sealed)$|rulebook\.json|\.env$|settings\.json$", re.I)
+PRIVATE = re.compile(r"\.(xlsx|xls|pdf|jpe?g|png)$|rulebook\.json|\.env$|settings\.json$", re.I)
 
 
 def git(*args):

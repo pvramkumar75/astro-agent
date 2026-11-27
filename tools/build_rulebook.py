@@ -22,8 +22,8 @@ def main(argv):
     blob = rulebook.pack(data)
     if "--seal" in argv:
         phrase = os.environ.get("ASTROAGENT_PASSPHRASE") or getpass.getpass("Passphrase for friends: ")
-        if len(phrase.strip()) < 10:
-            raise SystemExit("Use a passphrase of at least 10 characters.")
+        if sum(ch.isalnum() for ch in phrase) < 16:
+            raise SystemExit("Use a passphrase of at least 16 characters.")
         rulebook.SEALED.write_bytes(vault.seal(blob, phrase))
         print("Wrote", rulebook.SEALED)
     else:

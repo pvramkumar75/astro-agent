@@ -359,9 +359,11 @@ $("#rbFile").addEventListener("change", async (e) => {
   catch (err) { $("#rbOut").innerHTML = ""; banner(err.message, true); }
   e.target.value = "";
 });
+$("#rbPass").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#rbGo").click(); });
 $("#rbGo").addEventListener("click", (e) => busy(e.target, async () => {
   const r = await api("unlock", { passphrase: $("#rbPass").value }); $("#rbPass").value = "";
-  renderStatus(Object.assign(state.status, { rulebook: r.rulebook })); $("#rbOut").innerHTML = "<p class='found'>Rules unlocked.</p>";
+  renderStatus(Object.assign(state.status, { rulebook: r.rulebook })); banner("");
+  $("#rbOut").innerHTML = "<p class='found'>✓ Rules unlocked. You won't be asked again. Go to Birth details to cast a chart.</p>";
 }));
 
 // ---------------------------------------------------------------- updates
@@ -407,6 +409,11 @@ setInterval(async () => { try { const s = await api("status"); state.status.upda
       form.practitioner.checked = !!last.options.practitioner; form.relation.value = last.options.relation || "1";
       $(".horary").hidden = form.kind.value !== "horary";
     }
-    if (!state.status.rulebook.loaded) { banner("Welcome! First load the Prediction ToolKit rule book in Settings.", true); showTab("settings"); }
+    if (!state.status.rulebook.loaded) {
+      banner(state.status.rulebook.locked ? "Welcome! Enter the passphrase you were given in Settings → Rule book to unlock the rules."
+        : "Welcome! First load the Prediction ToolKit rule book in Settings.", true);
+      showTab("settings");
+      if (state.status.rulebook.locked) $("#rbPass").focus();
+    }
   } catch (e) { banner(e.message, true); }
 })();
