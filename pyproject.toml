@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "astroagent"
+version = "1.0.0"
+description = "KP (Krishnamurti Paddhati) astrology agent driven by the Prediction ToolKit rule book"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["openpyxl>=3.1", "pypdf>=5.0", "geonamescache>=2.0", "tzdata>=2024.1", "certifi>=2024.2"]
+
+[project.scripts]
+astroagent = "astroagent.__main__:main"
+
+[tool.setuptools]
+packages = ["astroagent"]
+
+[tool.setuptools.package-data]
+astroagent = ["web/*", "data/*.bin", "data/*.gz", "data/*.sealed"]

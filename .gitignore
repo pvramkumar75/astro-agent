@@ -1,0 +1,15 @@
+# Course material stays private: never publish the toolkit or rules built from it
+*.xlsx
+*.xls
+*.pdf
+astroagent/data/rulebook.json.gz
+astroagent/data/rulebook.sealed
+
+__pycache__/
+*.pyc
+.venv/
+venv/
+build/
+dist/
+*.egg-info/
+.claude/
