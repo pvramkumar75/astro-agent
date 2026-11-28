@@ -477,6 +477,13 @@ setInterval(async () => { try { const s = await api("status"); state.status.upda
   } catch (e) { $("#loading").hidden = true; banner(e.message, true); }
 })();
 
+// ---------------------------------------------------------------- phones: keep the chosen tab in view
+const tabStrip = $(".tabs");
+const markEnd = () => tabStrip.classList.toggle("end", tabStrip.scrollLeft + tabStrip.clientWidth >= tabStrip.scrollWidth - 4);
+tabStrip.addEventListener("scroll", markEnd, { passive: true });
+$$(".tabs button").forEach((b) => b.addEventListener("click", () => b.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" })));
+markEnd();
+
 // ---------------------------------------------------------------- install as an app, offline
 let installPrompt = null;
 window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installPrompt = e; $("#installBtn").hidden = false; });

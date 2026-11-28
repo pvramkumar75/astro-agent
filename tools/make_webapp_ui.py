@@ -110,6 +110,13 @@ $("#rPrint").addEventListener("click", (e) => {
 })();''', '''  } catch (e) { $("#loading").hidden = true; banner(e.message, true); }
 })();
 
+// ---------------------------------------------------------------- phones: keep the chosen tab in view
+const tabStrip = $(".tabs");
+const markEnd = () => tabStrip.classList.toggle("end", tabStrip.scrollLeft + tabStrip.clientWidth >= tabStrip.scrollWidth - 4);
+tabStrip.addEventListener("scroll", markEnd, { passive: true });
+$$(".tabs button").forEach((b) => b.addEventListener("click", () => b.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" })));
+markEnd();
+
 // ---------------------------------------------------------------- install as an app, offline
 let installPrompt = null;
 window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installPrompt = e; $("#installBtn").hidden = false; });
@@ -178,7 +185,10 @@ EXTRA_CSS = """
 @media (max-width: 700px) {
   .top { padding: 12px 12px 4px; } .brand h1 { font-size: 22px; } .brand p { font-size: 10px; letter-spacing: .5px; } .wheel { width: 42px; height: 42px; }
   .person { font-size: 12px; text-align: left; }
-  .tabs { padding: 8px 6px 0; overflow-x: auto; flex-wrap: nowrap; -webkit-overflow-scrolling: touch; }
+  .tabs { padding: 8px 6px 0; overflow-x: auto; flex-wrap: nowrap; -webkit-overflow-scrolling: touch; scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent); }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tabs.end { -webkit-mask-image: none; mask-image: none; }
   .tabs button { padding: 8px 11px; font-size: 13px; white-space: nowrap; flex: 0 0 auto; }
   main { margin: 0 4px; padding: 10px; border-radius: 0 0 12px 12px; }
   .card { padding: 12px; } .grid.two, .chart-grid { grid-template-columns: 1fr !important; }
