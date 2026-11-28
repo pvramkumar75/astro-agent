@@ -28,34 +28,42 @@ async function kvSet(key, value) {
 let BOOK = null, SEALED = null, PLACES = null;
 const dataUrl = (name) => new URL(`../data/${name}`, import.meta.url).href;
 
-async function download(name, progress, label) {
-  for (let attempt = 1; attempt <= 4; attempt++) {
+async function fetchPart(name) {
+  for (let attempt = 1; attempt <= 5; attempt++) {
     try {
       const r = await fetch(dataUrl(name), attempt > 1 ? { cache: "reload" } : undefined);
       if (!r.ok) throw new Error("HTTP " + r.status);
-      const total = +r.headers.get("Content-Length") || 0;
-      if (!r.body || !total) return await r.arrayBuffer();
-      const reader = r.body.getReader(), out = new Uint8Array(total);
-      let got = 0;
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        out.set(value, got); got += value.length;
-        progress(`${label}… ${Math.round((got / total) * 100)}%`);
-      }
-      if (got !== total) throw new Error("incomplete");
-      return out.buffer;
+      return new Uint8Array(await r.arrayBuffer());
     } catch (e) {
-      if (attempt === 4) throw new Error("Could not download the planet data. Check the internet connection, then close and reopen the app.");
-      progress(`${label}… connection interrupted, trying again (${attempt + 1}/4)`);
-      await new Promise((ok) => setTimeout(ok, 1500 * attempt));
+      if (attempt === 5) throw new Error("Could not download the planet data. Check the internet connection, then close and reopen the app.");
+      await new Promise((ok) => setTimeout(ok, 1000 * attempt));
     }
   }
 }
 
+// The planet data comes in 1 MB pieces (data/eph/NN.bin), three at a time, each retried on its own.
+async function planetData(progress) {
+  const index = JSON.parse(new TextDecoder().decode(await fetchPart("eph.json")));
+  const out = new Uint8Array(index.size);
+  let next = 0, done = 0, offset = 0;
+  const starts = index.parts.map((_, i) => i * (1 << 20));
+  progress("Loading planet data (first time only)… 0%");
+  const worker = async () => {
+    while (next < index.parts.length) {
+      const i = next++;
+      out.set(await fetchPart(index.parts[i]), starts[i]);
+      done++;
+      progress(`Loading planet data (first time only)… ${Math.round((done / index.parts.length) * 100)}%`);
+    }
+  };
+  await Promise.all([worker(), worker(), worker()]);
+  offset = index.size;
+  return out.buffer.slice(0, offset);
+}
+
 export async function init(progress = () => {}) {
   progress("Loading planet data…");
-  A.loadKernel(await download("de440_1900_2100.bin", progress, "Loading planet data (first time only)"));
+  A.loadKernel(await planetData(progress));
   const stored = await kvGet("rules").catch(() => null);
   if (stored) BOOK = JSON.parse(stored);
 }

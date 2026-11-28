@@ -51,7 +51,17 @@ def main(out):
         shutil.rmtree(out)
     shutil.copytree(ROOT / "webapp", out, ignore=shutil.ignore_patterns("package.json", "data"))
     (out / "data").mkdir()
-    shutil.copy2(ROOT / "astroagent" / "data" / "de440_1900_2100.bin", out / "data")
+    # the planet data goes out in 1 MB pieces: each downloads (and retries) on its own,
+    # which survives the dropped connections common on phones
+    blob = (ROOT / "astroagent" / "data" / "de440_1900_2100.bin").read_bytes()
+    piece = 1 << 20
+    parts = []
+    (out / "data" / "eph").mkdir()
+    for i in range(0, len(blob), piece):
+        name = "eph/%02d.bin" % (i // piece)
+        (out / "data" / name).write_bytes(blob[i:i + piece])
+        parts.append(name)
+    (out / "data" / "eph.json").write_text(json.dumps({"size": len(blob), "parts": parts}), encoding="utf-8")
     sealed = ROOT / "astroagent" / "data" / "rulebook.sealed"
     if not sealed.exists():
         raise SystemExit("astroagent/data/rulebook.sealed is missing (build it with tools/build_rulebook.py --seal).")
@@ -59,7 +69,9 @@ def main(out):
     count = places(out / "data" / "places.json")
     for name in ("js/services.js", "sw.js"):
         path = out / name
-        path.write_text(path.read_text(encoding="utf-8").replace("__VERSION__", __version__), encoding="utf-8")
+        text = path.read_text(encoding="utf-8").replace("__VERSION__", __version__)
+        text = text.replace('"data/de440_1900_2100.bin"', ", ".join('"data/%s"' % p for p in ["eph.json"] + parts))
+        path.write_text(text, encoding="utf-8")
     (out / "version.json").write_text(json.dumps({"version": __version__}), encoding="utf-8")
     (out / ".nojekyll").write_text("")
     leaked = [p for p in out.rglob("*") if p.name in ("rulebook.json.gz", "settings.json") or p.suffix in (".xlsx", ".xls")]
