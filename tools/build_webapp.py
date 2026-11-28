@@ -72,6 +72,24 @@ def main(out):
         text = path.read_text(encoding="utf-8").replace("__VERSION__", __version__)
         text = text.replace('"data/de440_1900_2100.bin"', ", ".join('"data/%s"' % p for p in ["eph.json"] + parts))
         path.write_text(text, encoding="utf-8")
+    # Stamp the version into every URL the app loads, so a browser's ordinary web cache can never
+    # hand an old file to a new version (GitHub Pages lets browsers keep files for 10 minutes).
+    v = "?v=" + __version__
+    stamps = {
+        "index.html": [('src="app.js"', 'src="app.js%s"' % v), ('href="app.css"', 'href="app.css%s"' % v)],
+        "app.js": [('from "./js/services.js"', 'from "./js/services.js%s"' % v)],
+        "js/services.js": [('from "./astro.js"', 'from "./astro.js%s"' % v), ('from "./engine.js"', 'from "./engine.js%s"' % v),
+                           ("`../data/${name}`", "`../data/${name}%s`" % v), ('"../report.css"', '"../report.css%s"' % v)],
+        "js/engine.js": [('from "./astro.js"', 'from "./astro.js%s"' % v)],
+    }
+    for name, pairs in stamps.items():
+        path = out / name
+        text = path.read_text(encoding="utf-8")
+        for old, new in pairs:
+            if old not in text:
+                raise SystemExit("build_webapp: cannot stamp %s in %s" % (old, name))
+            text = text.replace(old, new)
+        path.write_text(text, encoding="utf-8")
     (out / "version.json").write_text(json.dumps({"version": __version__}), encoding="utf-8")
     (out / ".nojekyll").write_text("")
     leaked = [p for p in out.rglob("*") if p.name in ("rulebook.json.gz", "settings.json") or p.suffix in (".xlsx", ".xls")]

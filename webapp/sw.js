@@ -5,7 +5,10 @@ const CORE = ["./", "index.html", "app.js", "app.css", "report.css", "manifest.w
   "js/services.js", "data/de440_1900_2100.bin", "data/rulebook.sealed", "data/places.json", "icons/icon-192.png", "icons/icon-512.png"];
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(CORE)).then(() => self.registration.active ? null : self.skipWaiting()));
+  // cache: "reload" skips the browser's ordinary web cache, so a new version never stores old files
+  event.waitUntil(caches.open(CACHE)
+    .then((c) => c.addAll(CORE.map((u) => new Request(u, { cache: "reload" }))))
+    .then(() => self.registration.active ? null : self.skipWaiting()));
 });
 
 self.addEventListener("message", (event) => { if (event.data === "activate") self.skipWaiting(); });
