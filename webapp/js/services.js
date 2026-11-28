@@ -28,10 +28,34 @@ async function kvSet(key, value) {
 let BOOK = null, SEALED = null, PLACES = null;
 const dataUrl = (name) => new URL(`../data/${name}`, import.meta.url).href;
 
+async function download(name, progress, label) {
+  for (let attempt = 1; attempt <= 4; attempt++) {
+    try {
+      const r = await fetch(dataUrl(name), attempt > 1 ? { cache: "reload" } : undefined);
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      const total = +r.headers.get("Content-Length") || 0;
+      if (!r.body || !total) return await r.arrayBuffer();
+      const reader = r.body.getReader(), out = new Uint8Array(total);
+      let got = 0;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        out.set(value, got); got += value.length;
+        progress(`${label}… ${Math.round((got / total) * 100)}%`);
+      }
+      if (got !== total) throw new Error("incomplete");
+      return out.buffer;
+    } catch (e) {
+      if (attempt === 4) throw new Error("Could not download the planet data. Check the internet connection, then close and reopen the app.");
+      progress(`${label}… connection interrupted, trying again (${attempt + 1}/4)`);
+      await new Promise((ok) => setTimeout(ok, 1500 * attempt));
+    }
+  }
+}
+
 export async function init(progress = () => {}) {
   progress("Loading planet data…");
-  const bin = await (await fetch(dataUrl("de440_1900_2100.bin"))).arrayBuffer();
-  A.loadKernel(bin);
+  A.loadKernel(await download("de440_1900_2100.bin", progress, "Loading planet data (first time only)"));
   const stored = await kvGet("rules").catch(() => null);
   if (stored) BOOK = JSON.parse(stored);
 }

@@ -48,6 +48,7 @@ function record(seg, index) {
 }
 
 function state(target, et) {
+  if (!K) throw new Error("The planet data has not been downloaded yet. Check the internet connection, then close and reopen the app.");
   const seg = K.segments[target];
   const index = Math.floor((et - seg.init) / seg.intlen);
   if (!(index >= 0 && index < seg.n)) throw new Error("Dates from 1900 to 2100 are supported.");
