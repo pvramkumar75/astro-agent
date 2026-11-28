@@ -1,0 +1,11 @@
+[
+  {"name": "sample-1998", "details": {"date": "1998-03-25", "time": "17:04:00", "tz": "Asia/Kolkata", "lat": 31.634, "lon": 74.8723, "gender": "male"}},
+  {"name": "vizag-1974", "details": {"date": "1974-11-22", "time": "05:45:00", "tz": "Asia/Kolkata", "lat": 17.6801, "lon": 83.2016, "gender": "male"}},
+  {"name": "vizag-1974-532", "details": {"date": "1974-11-22", "time": "05:32:00", "tz": "Asia/Kolkata", "lat": 17.6801, "lon": 83.2016}},
+  {"name": "horary-147", "details": {"date": "2026-11-27", "time": "17:00:00", "tz": "Asia/Kolkata", "lat": 17.385, "lon": 78.4867, "kind": "horary", "horary_number": 147}},
+  {"name": "sydney-2001", "details": {"date": "2001-01-15", "time": "23:50:10", "tz": "Australia/Sydney", "lat": -33.8688, "lon": 151.2093, "gender": "female"}},
+  {"name": "newyork-1950-dst", "details": {"date": "1950-07-04", "time": "08:15:00", "tz": "America/New_York", "lat": 40.7128, "lon": -74.006}},
+  {"name": "london-1905-lmt", "details": {"date": "1905-02-10", "time": "12:00:00", "tz": "Europe/London", "lat": 51.5074, "lon": -0.1278}},
+  {"name": "offset-2040", "details": {"date": "2040-12-31", "time": "00:01:00", "tz": "+05:30", "lat": 28.6139, "lon": 77.209}},
+  {"name": "tromso-polar", "details": {"date": "1985-06-21", "time": "12:00:00", "tz": "Europe/Oslo", "lat": 69.6492, "lon": 18.9553}}
+]

@@ -1,0 +1,5 @@
+{
+  "name": "astro-agent-app",
+  "private": true,
+  "type": "module"
+}

@@ -22,3 +22,6 @@ Start Astro Agent.cmd
 /*.jpg
 /*.png
 /*.heic
+
+# built app (published by GitHub Actions)
+site/

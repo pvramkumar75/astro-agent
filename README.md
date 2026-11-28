@@ -6,7 +6,23 @@ Dasa periods, and writes a detailed, printable life report. An AI of your choice
 ChatGPT, Claude, Gemini or any OpenAI-compatible service) can read uploaded documents and word
 the commentary, but **the AI never decides a prediction**: every verdict comes from the rules.
 
-## Install (one line)
+## Phone and laptop app (no installation needed)
+
+Open **https://pvramkumar75.github.io/astro-agent/** on any phone or computer.
+
+- **Android (Chrome)** and **laptops (Chrome / Edge)**: tap **⤓ Install app** at the top (or the browser's
+  "Install" / "Add to Home screen" menu item). It then opens from its own icon like any app.
+- **iPhone / iPad (Safari)**: tap **Share**, then **Add to Home Screen**.
+
+The whole engine runs inside the app, so it works offline once opened (only AI requests need the
+internet). On first start, type the passphrase you were given in **Settings → Rule book**, and if you
+want AI-written reports, your own API key in **Settings → AI provider**. New versions arrive by
+themselves: the app shows **Update now** when one is ready.
+
+Publishing a new app version (for the maintainer): raise `__version__` in `astroagent/__init__.py`,
+commit and push, then run `python tools/publish_app.py`.
+
+## Desktop version (one-line install)
 
 **Windows** – open PowerShell and paste:
 
