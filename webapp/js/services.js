@@ -58,6 +58,15 @@ async function planetData(progress) {
   };
   await Promise.all([worker(), worker(), worker()]);
   offset = index.size;
+  // never compute charts from damaged data: check the fingerprint of the reassembled file
+  if (index.sha256) {
+    const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", out));
+    const hex = [...digest].map((b) => b.toString(16).padStart(2, "0")).join("");
+    if (hex !== index.sha256) {
+      for (const k of await caches.keys()) await caches.delete(k);
+      throw new Error("The planet data did not download correctly. Close and reopen the app to download it again.");
+    }
+  }
   return out.buffer.slice(0, offset);
 }
 

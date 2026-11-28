@@ -61,7 +61,9 @@ def main(out):
         name = "eph/%02d.bin" % (i // piece)
         (out / "data" / name).write_bytes(blob[i:i + piece])
         parts.append(name)
-    (out / "data" / "eph.json").write_text(json.dumps({"size": len(blob), "parts": parts}), encoding="utf-8")
+    import hashlib
+    (out / "data" / "eph.json").write_text(json.dumps({"size": len(blob), "parts": parts,
+                                                        "sha256": hashlib.sha256(blob).hexdigest()}), encoding="utf-8")
     sealed = ROOT / "astroagent" / "data" / "rulebook.sealed"
     if not sealed.exists():
         raise SystemExit("astroagent/data/rulebook.sealed is missing (build it with tools/build_rulebook.py --seal).")

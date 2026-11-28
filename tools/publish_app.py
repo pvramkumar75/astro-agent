@@ -26,7 +26,10 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         site = Path(tmp) / "site"
         run(sys.executable, str(ROOT / "tools" / "build_webapp.py"), str(site), cwd=ROOT)
+        # publish the files byte for byte: no line-ending conversion (it corrupts binary data pieces)
+        (site / ".gitattributes").write_text("* -text\n")
         run("git", "init", "-q", "-b", "gh-pages", cwd=site)
+        run("git", "config", "core.autocrlf", "false", cwd=site)
         name = subprocess.run(["git", "config", "user.name"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
         email = subprocess.run(["git", "config", "user.email"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
         run("git", "config", "user.name", name or "astro-agent", cwd=site)
