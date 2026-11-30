@@ -73,6 +73,26 @@ files only, so the ToolKit and the rules built from it can never be included.
 | Timing | Ruling planets with the retrograde rules, Time-of-Event (24 hours / 30 days / 1 year), birth-time check, quantum astrology |
 | Report | A detailed report (nature, education, career, wealth, marriage, children, property, travel, health, timing, remedies, Fortuna, numerology) with optional AI commentary, then Open / Print / Download PDF |
 
+## Classical systems, matching and camera readings
+
+The home screen is a grid of icons. Beside the KP screens above it offers:
+
+| Screen | Contents |
+| --- | --- |
+| Parashara Kundali | Rashi and divisional charts (D1–D60), dignity, combustion, aspects, houses, Sade Sati |
+| Ashtaka Varga | Bhinna and Sarva Ashtakavarga |
+| Yogas | Common classical yogas, each with the reason it is formed |
+| Jaimini | Seven Chara Karakas, Karakamsha, Arudha Padas, Chara Dasha (K.N. Rao) |
+| Bhrigu Nandi Nadi | Planet-to-planet sign relations and Jupiter progression |
+| Nakshatra Nadi | The **general** star-lord principle only; not any particular teacher's unpublished rules |
+| Marriage Matching | 36-point Ashtakoota, ten Poruthams, Kuja dosha, KP 7th-cusp promise |
+| Palm and Face Reading | A camera photo read by your AI provider (needs a model that accepts images) |
+
+These use the Lahiri ayanamsa and whole-sign houses, apart from the KP promise in matching and the
+Dasa periods in Nakshatra Nadi. Point tables vary between traditions. Palm and face readings are
+traditional readings for reflection; the photo goes only to the provider you chose, after you tick the
+box, and is not stored.
+
 ## Privacy
 
 Astro Agent listens only on `127.0.0.1`. Uploaded documents stay in memory and vanish when the

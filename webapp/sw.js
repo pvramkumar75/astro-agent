@@ -2,7 +2,8 @@
 const VERSION = "__VERSION__";
 const CACHE = "astro-agent-" + VERSION;
 const CORE = ["./", "index.html", "app.js", "app.css", "report.css", "manifest.webmanifest", "js/astro.js", "js/engine.js",
-  "js/services.js", "js/panchang.js", "data/de440_1900_2100.bin", "data/rulebook.sealed", "data/places.json", "icons/icon-192.png", "icons/icon-512.png"];
+  "js/services.js", "js/panchang.js",
+  "js/classical.js", "js/systems.js", "js/icons.js", "data/de440_1900_2100.bin", "data/rulebook.sealed", "data/places.json", "icons/icon-192.png", "icons/icon-512.png"];
 
 self.addEventListener("install", (event) => {
   // cache: "reload" skips the browser's ordinary web cache, so a new version never stores old files

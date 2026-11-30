@@ -79,7 +79,9 @@ def main(out):
     v = "?v=" + __version__
     stamps = {
         "index.html": [('src="app.js"', 'src="app.js%s"' % v), ('href="app.css"', 'href="app.css%s"' % v)],
-        "app.js": [('from "./js/services.js"', 'from "./js/services.js%s"' % v)],
+        "app.js": [('from "./js/services.js"', 'from "./js/services.js%s"' % v),
+                   ('import("./js/systems.js")', 'import("./js/systems.js%s")' % v)],
+        "js/systems.js": [('from "./classical.js"', 'from "./classical.js%s"' % v), ('from "./icons.js"', 'from "./icons.js%s"' % v)],
         "js/services.js": [('from "./astro.js"', 'from "./astro.js%s"' % v), ('from "./engine.js"', 'from "./engine.js%s"' % v),
                            ('from "./panchang.js"', 'from "./panchang.js%s"' % v),
                            ("`../data/${name}`", "`../data/${name}%s`" % v), ('"../report.css"', '"../report.css%s"' % v)],

@@ -17,24 +17,25 @@
   <div id="person" class="person muted">No chart yet</div>
 </header>
 
-<nav class="tabs" role="tablist">
-  <button data-tab="today">🌅 Panchangam</button>
-  <button data-tab="details" class="on">✦ Birth details</button>
-  <button data-tab="rectify">⟲ Birth time</button>
-  <button data-tab="chart" disabled>☉ Chart</button>
-  <button data-tab="predictions" disabled>☽ Predictions</button>
-  <button data-tab="cusps" disabled>⌂ Cusps</button>
-  <button data-tab="ask" disabled>✎ Ask</button>
-  <button data-tab="timing" disabled>⧗ Timing</button>
-  <button data-tab="report" disabled>❖ Report</button>
-  <button data-tab="settings">⚙ Settings</button>
-</nav>
+<nav class="crumb athome" id="crumb"><button id="goHome">⌂ Home</button><h2 id="crumbTitle">Home</h2></nav>
 
 <div id="update-bar" class="update-bar" hidden><span id="update-text"></span><button id="update-now" class="primary">Update now</button><button id="update-later">Later</button></div>
 <div id="banner" class="banner" hidden></div>
 
 <main>
-<section id="tab-details" class="tab on">
+<section id="tab-home" class="tab on"></section>
+<section id="tab-parashara" class="tab"></section>
+<section id="tab-ashtaka" class="tab"></section>
+<section id="tab-yogas" class="tab"></section>
+<section id="tab-jaimini" class="tab"></section>
+<section id="tab-bnn" class="tab"></section>
+<section id="tab-nadi" class="tab"></section>
+<section id="tab-numerology" class="tab"></section>
+<section id="tab-matching" class="tab"></section>
+<section id="tab-palm" class="tab"></section>
+<section id="tab-face" class="tab"></section>
+
+<section id="tab-details" class="tab">
   <div class="grid two">
     <form id="form" class="card" autocomplete="off">
       <h2>Native's details</h2>

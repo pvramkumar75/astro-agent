@@ -15,7 +15,8 @@ from . import (__version__, agent, ai, chart as charts, config, dasha, documents
                panchang, predict, rectify, report, rulebook, service, svg, timing, updates)
 
 WEB = paths.PACKAGE / "web"
-STATIC = {"app.js": "text/javascript", "app.css": "text/css", "report.css": "text/css"}
+STATIC = {"app.js": "text/javascript", "classical.js": "text/javascript", "systems.js": "text/javascript",
+          "icons.js": "text/javascript", "app.css": "text/css", "report.css": "text/css"}
 MAX_BODY = 90 * 1024 * 1024
 TOKEN = secrets.token_urlsafe(24)
 DOCUMENTS = {}  # uploads stay in memory and disappear when the agent stops
@@ -148,6 +149,16 @@ def api_chart_reading(body):
     return agent.chart_reading(_details(body), body.get("options"), config.load()["language"])
 
 
+def api_cast(body):
+    """The bare chart, without predictions (matching, transits)."""
+    return {"chart": charts.build(_details(body))}
+
+
+def api_vision_reading(body):
+    return agent.vision_reading(str(body.get("kind") or ""), _blob({"data": body.get("image")}),
+                                str(body.get("hand") or ""), config.load()["language"])
+
+
 def api_event_types(_body):
     return {"types": rectify.event_types()}
 
@@ -266,7 +277,8 @@ ROUTES = {"status": api_status, "chart": api_chart, "periods": api_periods, "tim
           "ruling": api_ruling, "ask": api_ask, "places": api_places, "rulebook": api_rulebook,
           "unlock": api_unlock, "settings": api_settings, "models": api_models, "test-ai": api_test_ai,
           "documents": api_documents, "rectify": api_rectify, "event-types": api_event_types,
-          "panchang": api_panchang, "chart-reading": api_chart_reading, "forget": api_forget, "report": api_report, "job": api_job,
+          "panchang": api_panchang, "chart-reading": api_chart_reading,
+          "cast": api_cast, "vision-reading": api_vision_reading, "forget": api_forget, "report": api_report, "job": api_job,
           "update-check": api_update_check, "update-settings": api_update_settings, "update-run": api_update_run}
 SERVER = None
 

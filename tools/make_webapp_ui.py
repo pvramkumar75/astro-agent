@@ -16,8 +16,12 @@ def patch(text, old, new, where):
     return text.replace(old, new)
 
 
+MODULES = ("classical.js", "systems.js", "icons.js")  # used unchanged by both versions
+
+
 def build_js():
     js = (SRC / "app.js").read_text(encoding="utf-8")
+    js = patch(js, 'import("/systems.js")', 'import("./js/systems.js")', "systems import")
     js = patch(js, '"use strict";\nconst TOKEN = document.querySelector(\'meta[name="astro-token"]\').content;\n',
                'import { api as localApi, init, VERSION } from "./js/services.js";\n', "app.js header")
     js = patch(js, '''async function api(name, body = {}) {
@@ -78,7 +82,7 @@ $("#rPrint").addEventListener("click", (e) => {
     js = patch(js, '''$("#rbFile").addEventListener("change", async (e) => {
   const file = e.target.files[0]; if (!file) return;
   $("#rbOut").innerHTML = `<p class="progress">Converting the rule book…</p>`;
-  try { const r = await api("rulebook", { data: await toBase64(file) }); renderStatus(Object.assign(state.status, { rulebook: r.rulebook })); $("#rbOut").innerHTML = "<p class='found'>Rules loaded. Cast the chart again to see predictions.</p>"; }
+  try { const r = await api("rulebook", { data: await toBase64(file) }); renderStatus(Object.assign(state.status, { rulebook: r.rulebook })); state.analysis = null; $("#rbOut").innerHTML = "<p class='found'>Rules loaded. Cast the chart again to see predictions.</p>"; }
   catch (err) { $("#rbOut").innerHTML = ""; banner(err.message, true); }
   e.target.value = "";
 });\n''', "", "xlsx import")
@@ -109,13 +113,6 @@ $("#rPrint").addEventListener("click", (e) => {
     js = patch(js, '''  } catch (e) { banner(e.message, true); }
 })();''', '''  } catch (e) { $("#loading").hidden = true; banner(e.message, true); }
 })();
-
-// ---------------------------------------------------------------- phones: keep the chosen tab in view
-const tabStrip = $(".tabs");
-const markEnd = () => tabStrip.classList.toggle("end", tabStrip.scrollLeft + tabStrip.clientWidth >= tabStrip.scrollWidth - 4);
-tabStrip.addEventListener("scroll", markEnd, { passive: true });
-$$(".tabs button").forEach((b) => b.addEventListener("click", () => b.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" })));
-markEnd();
 
 // ---------------------------------------------------------------- install as an app, offline
 let installPrompt = null;
@@ -185,12 +182,8 @@ EXTRA_CSS = """
 @media (max-width: 700px) {
   .top { padding: 12px 12px 4px; } .brand h1 { font-size: 22px; } .brand p { font-size: 10px; letter-spacing: .5px; } .wheel { width: 42px; height: 42px; }
   .person { font-size: 12px; text-align: left; }
-  .tabs { padding: 8px 6px 0; overflow-x: auto; flex-wrap: nowrap; -webkit-overflow-scrolling: touch; scrollbar-width: none;
-    -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent); }
-  .tabs::-webkit-scrollbar { display: none; }
-  .tabs.end { -webkit-mask-image: none; mask-image: none; }
-  .tabs button { padding: 8px 11px; font-size: 13px; white-space: nowrap; flex: 0 0 auto; }
   main { margin: 0 4px; padding: 10px; border-radius: 0 0 12px 12px; }
+  .crumb { margin: 6px 4px 0; }
   .card { padding: 12px; } .grid.two, .chart-grid { grid-template-columns: 1fr !important; }
   .row > * { min-width: 100%; } .row.buttons > * { min-width: 0; }
   table { font-size: 12px; } th, td { padding: 4px; }
@@ -209,6 +202,8 @@ REPORT_CSS = """
 
 def main():
     (DST / "app.js").write_text(build_js(), encoding="utf-8")
+    for name in MODULES:
+        shutil.copyfile(SRC / name, DST / "js" / name)
     (DST / "index.html").write_text(build_html(), encoding="utf-8")
     (DST / "app.css").write_text((SRC / "app.css").read_text(encoding="utf-8") + EXTRA_CSS, encoding="utf-8")
     (DST / "report.css").write_text((SRC / "report.css").read_text(encoding="utf-8") + REPORT_CSS, encoding="utf-8")

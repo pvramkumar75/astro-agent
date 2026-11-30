@@ -7,6 +7,7 @@ const N = { Su: "Sun", Mo: "Moon", Ma: "Mars", Me: "Mercury", Ju: "Jupiter", Ve:
 const PL = ["Su", "Mo", "Ma", "Me", "Ju", "Ve", "Sa", "Ra", "Ke"];
 const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
 const state = { analysis: null, details: null, options: null, status: null, docs: [], cusp: 1 };
+const loadSystems = () => import("/systems.js");
 
 // decorative wheel
 $("#spokes").innerHTML = Array.from({ length: 12 }, (_, i) => {
@@ -47,12 +48,59 @@ function table(head, rows, cls = "") {
 }
 const dms = (d) => { const s = Math.round(d * 3600); return `${String(Math.floor(s / 3600)).padStart(2, "0")}°${String(Math.floor(s / 60) % 60).padStart(2, "0")}′${String(s % 60).padStart(2, "0")}″`; };
 
-// ---------------------------------------------------------------- tabs
-$$(".tabs button").forEach((b) => b.addEventListener("click", () => showTab(b.dataset.tab)));
-function showTab(name) {
-  $$(".tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === name));
+// ---------------------------------------------------------------- screens: the home page and one screen at a time
+const TITLES = { home: "Home", details: "Birth Details", today: "Panchangam", tarabalam: "Tara Balam", rectify: "Birth Time", chart: "KP Kundali",
+  predictions: "Predictions", cusps: "Cusp Reading", ask: "Ask the Agent", timing: "Event Timing", report: "Life Report", settings: "Settings",
+  parashara: "Parashara Kundali", ashtaka: "Ashtaka Varga", yogas: "Yogas", jaimini: "Jaimini", bnn: "Bhrigu Nandi Nadi", nadi: "Nakshatra Nadi",
+  numerology: "Numerology", matching: "Marriage Matching", palm: "Palm Reading", face: "Face Reading" };
+const NEEDS_CHART = ["chart", "predictions", "cusps", "ask", "timing", "report", "parashara", "ashtaka", "yogas", "jaimini", "bnn", "nadi", "numerology"];
+const SYSTEM_SCREENS = ["home", "parashara", "ashtaka", "yogas", "jaimini", "bnn", "nadi", "numerology", "matching", "palm", "face"];
+let current = "home", wanted = "", systemsModule = null;
+const systems = () => (systemsModule ||= loadSystems().then((m) => { m.setup({ state, api, esc, table, banner, busy }); return m; }));
+
+function showTab(name, push = true) {
+  if (!TITLES[name] || name === "tarabalam") name = "home";
+  if (NEEDS_CHART.includes(name) && !state.analysis) return needChart(name);
+  if (current !== name && systemsModule) systemsModule.then((m) => m.leave());
+  if (push && (location.hash.slice(1) || "home") !== name) history.pushState(null, "", "#" + name);
+  current = name;
   $$(".tab").forEach((t) => t.classList.toggle("on", t.id === "tab-" + name));
+  $("#crumb").classList.toggle("athome", name === "home");
+  $("#crumbTitle").textContent = TITLES[name];
+  window.scrollTo(0, 0);
+  if (SYSTEM_SCREENS.includes(name)) {
+    systems().then((m) => { const el = $("#tab-" + name); if (name === "home") m.home(el); else m.render(name, el); })
+      .catch((e) => { console.error(e); banner("This screen could not be loaded. Reload the app.", true); });
+  }
+  if (name === "today" && !pcData) loadPanchang();
 }
+
+// Screens that work from a chart: cast it from the saved details, or ask for them first.
+function needChart(name) {
+  const ask = () => { showTab("details"); wanted = name; banner(`Enter the birth details and tap “Cast the chart” to open ${TITLES[name]}.`); };
+  if (!form.date.value || !form.time.value || !form.lat.value || !form.tz.value) return ask();
+  wanted = name;
+  banner("Casting your chart…");
+  castChart().then(() => banner("")).catch((e) => { banner(e.message, true); showTab("details"); });
+}
+
+function openItem(id) {
+  banner("");
+  wanted = "";
+  if (id === "horary") {
+    form.kind.value = "horary"; $(".horary").hidden = false; showTab("details");
+    return banner("Prashna: choose a horary number from 1 to 249, give the time and place of the question, then cast the chart.");
+  }
+  if (id === "tarabalam") {
+    if (!state.analysis) return needChart("tarabalam");
+    showTab("today");
+    return loadPanchang().then(() => { const card = $("#pcOut .personal"); if (card) card.scrollIntoView({ behavior: "smooth" }); });
+  }
+  showTab(id);
+}
+$("#goHome").addEventListener("click", () => { wanted = ""; banner(""); showTab("home"); });
+document.addEventListener("click", (e) => { const t = e.target.closest("[data-go]"); if (t) openItem(t.dataset.go); });
+window.addEventListener("popstate", () => showTab(location.hash.slice(1) || "home", false));
 
 // ---------------------------------------------------------------- form
 const form = $("#form");
@@ -87,17 +135,19 @@ function readForm() {
   return { details: d, options: { practitioner: form.practitioner.checked, relation: form.relation.value } };
 }
 
+async function castChart() {
+  const { details, options } = readForm();
+  const a = await api("chart", { details, options });
+  state.analysis = a; state.details = details; state.options = options;
+  localStorage.setItem("astro-last", JSON.stringify({ details, options }));
+  renderAll();
+  const next = wanted || "chart";
+  wanted = "";
+  if (next === "tarabalam") openItem(next); else showTab(next);
+}
 form.addEventListener("submit", (e) => {
   e.preventDefault();
-  busy($("button[type=submit]", form), async () => {
-    const { details, options } = readForm();
-    const a = await api("chart", { details, options });
-    state.analysis = a; state.details = details; state.options = options;
-    localStorage.setItem("astro-last", JSON.stringify({ details, options }));
-    $$(".tabs button").forEach((b) => (b.disabled = false));
-    renderAll();
-    showTab("chart");
-  });
+  busy($("button[type=submit]", form), castChart);
 });
 
 // ---------------------------------------------------------------- documents
@@ -431,7 +481,7 @@ $("#sList").addEventListener("click", (e) => busy(e.target, async () => {
 $("#rbFile").addEventListener("change", async (e) => {
   const file = e.target.files[0]; if (!file) return;
   $("#rbOut").innerHTML = `<p class="progress">Converting the rule book…</p>`;
-  try { const r = await api("rulebook", { data: await toBase64(file) }); renderStatus(Object.assign(state.status, { rulebook: r.rulebook })); $("#rbOut").innerHTML = "<p class='found'>Rules loaded. Cast the chart again to see predictions.</p>"; }
+  try { const r = await api("rulebook", { data: await toBase64(file) }); renderStatus(Object.assign(state.status, { rulebook: r.rulebook })); state.analysis = null; $("#rbOut").innerHTML = "<p class='found'>Rules loaded. Cast the chart again to see predictions.</p>"; }
   catch (err) { $("#rbOut").innerHTML = ""; banner(err.message, true); }
   e.target.value = "";
 });
@@ -439,7 +489,8 @@ $("#rbPass").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#rbG
 $("#rbGo").addEventListener("click", (e) => busy(e.target, async () => {
   const r = await api("unlock", { passphrase: $("#rbPass").value }); $("#rbPass").value = "";
   renderStatus(Object.assign(state.status, { rulebook: r.rulebook })); banner("");
-  $("#rbOut").innerHTML = "<p class='found'>✓ Rules unlocked. You won't be asked again. Go to Birth details to cast a chart.</p>";
+  state.analysis = null; // the next screen casts the chart again, now with predictions
+  $("#rbOut").innerHTML = "<p class='found'>✓ Rules unlocked. You won't be asked again. Tap Home to begin.</p>";
 }));
 
 // ---------------------------------------------------------------- Panchangam (interactive day view)
@@ -593,7 +644,6 @@ $("#pcHere").addEventListener("click", () => {
 });
 setInterval(() => { if ($("#tab-today").classList.contains("on") && pcData) {
   if (jdNow() >= pcData.next_sunrise_jd && pc.date === placeToday(pc.tz)) loadPanchang(); else drawPanchang(); } }, 60000);
-$$('.tabs button[data-tab="today"]').forEach((b) => b.addEventListener("click", () => { if (!pcData) loadPanchang(); }));
 
 // ---------------------------------------------------------------- chart: tap a planet or house
 $("#svg").addEventListener("click", (e) => {
@@ -758,9 +808,8 @@ setInterval(async () => { try { const s = await api("status"); state.status.upda
         : "Welcome! First load the Prediction ToolKit rule book in Settings.", true);
       showTab("settings");
       if (state.status.rulebook.locked) $("#rbPass").focus();
-    } else if (defaultPlace()) {
-      showTab("today"); // open on today's Panchangam once a place is known
-      loadPanchang();
+    } else {
+      showTab(location.hash.slice(1) || "home", false);
     }
   } catch (e) { banner(e.message, true); }
 })();
