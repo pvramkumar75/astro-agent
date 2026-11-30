@@ -284,7 +284,8 @@ async function sendOpenAIStyle(cfg, system, prompt, attachments, maxTokens) {
   }
   const field = cfg.name === "openai" ? "max_completion_tokens" : "max_tokens";
   const payload = { model: cfg.model, messages: [{ role: "system", content: system }, { role: "user", content }], [field]: maxTokens };
-  if (cfg.name === "sarvam") payload.reasoning_effort = null; // the rule engine has reasoned; the model only writes
+  // the rule engine has reasoned; the model only writes (Sarvam's picture models do not reason unless asked to)
+  if (cfg.name === "sarvam") { if (cfg.base.endsWith("/v1")) payload.reasoning_effort = null; }
   else if (cfg.name === "deepseek") payload.thinking = { type: "disabled" };
   let data;
   try { data = await call(cfg, cfg.base + "/chat/completions", payload); }
@@ -300,9 +301,19 @@ async function sendOpenAIStyle(cfg, system, prompt, attachments, maxTokens) {
   return [text || "", choice.finish_reason === "length"];
 }
 
+// Some providers read pictures only with a particular model. Sarvam's writing models take text only:
+// pictures go to its newer (v2) address and a model that accepts them.
+const SARVAM_PICTURE_MODELS = ["gemma4", "glm5.3-flash", "deepseekv4.1-flash-1017"];
+function forPictures(cfg) {
+  if (cfg.name === "sarvam") return { ...cfg, base: "https://api.sarvam.ai/v2", model: SARVAM_PICTURE_MODELS.includes(cfg.model) ? cfg.model : SARVAM_PICTURE_MODELS[0] };
+  if (cfg.name === "deepseek") return { ...cfg, model: "deepseek-flash" };
+  return cfg;
+}
+
 export async function complete(system, prompt, attachments = [], maxTokens = 8000) {
-  const cfg = aiConfig();
+  let cfg = aiConfig();
   if (!cfg.model) throw new AIError(`Pick a model for ${cfg.label} in Settings.`);
+  if (attachments.some(([, mime]) => mime.startsWith("image/"))) cfg = forPictures(cfg);
   const send = cfg.name === "anthropic" ? sendAnthropic : sendOpenAIStyle;
   let text = "", cut = false;
   for (const limit of [maxTokens, Math.min(32000, maxTokens * 3)]) {

@@ -1,2 +1,2 @@
 """Astro Agent: a KP astrology assistant driven by the Prediction ToolKit rules."""
-__version__ = "1.6.0"
+__version__ = "1.6.1"

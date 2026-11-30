@@ -301,7 +301,8 @@ function camera(el, kind) {
     <p class="basis-note">A traditional reading written by AI from the photo, for reflection only. It is not a scientific, medical or personality assessment and has no link to the chart rules.</p>`;
   const q = (name) => $(`[data-c="${name}"]`, el), live = $(".live", el), video = $("video", el), shot = $(".shot", el);
   const ready = () => { q("read").disabled = !(image && q("agree").checked); };
-  const use = (data) => { image = data; $("img", shot).src = data; shot.hidden = false; q("out").innerHTML = ""; ready(); };
+  const use = (data) => { image = data; $("img", shot).src = data; shot.hidden = false; q("out").innerHTML = ""; ready();
+    setTimeout(() => q("read").scrollIntoView({ behavior: "smooth", block: "center" }), 150); };
   const open = async () => {
     leave();
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error("The camera cannot be opened here. Use “Choose or take a photo”.");
@@ -336,9 +337,10 @@ function camera(el, kind) {
       const r = await ctx.api("vision-reading", { kind, image: image.split(",")[1], hand: palm ? q("hand").value : "" });
       q("out").innerHTML = markdown(r.text) + `<p class="muted">Written by ${esc(r.provider)}. Traditional reading, for reflection only.</p>`;
     } catch (err) {
-      q("out").innerHTML = "";
-      throw new Error(err.message + " (Reading a photo needs a model that accepts images.)");
+      q("out").innerHTML = `<p class="banner err"><b>The photo could not be read.</b><br>${esc(err.message)}<br>
+        Check the key and plan in Settings. The provider must have a model that accepts photos.</p>`;
     }
+    q("out").scrollIntoView({ behavior: "smooth", block: "nearest" });
   }));
 }
 

@@ -21,6 +21,7 @@ async function api(name, body = {}, progress) {
 window.api = api;
 window.astroState = state; // for troubleshooting from the browser console
 
+document.addEventListener("click", (e) => { if (e.target.id === "banner") e.target.hidden = true; });
 function banner(text, error = false) {
   const b = $("#banner");
   b.hidden = !text; b.textContent = text || ""; b.className = "banner" + (error ? " err" : "");

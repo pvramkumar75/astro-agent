@@ -178,7 +178,8 @@ def _openai_style(cfg, system, prompt, attachments, max_tokens):
     # The rule engine has already reasoned; the model only writes. Hidden "thinking" would use up
     # the output allowance and leave no text, so it is switched off where the provider allows.
     if cfg["name"] == "sarvam":
-        payload["reasoning_effort"] = None  # Sarvam: null turns reasoning off
+        if cfg["base"].endswith("/v1"):  # the picture models do not reason unless asked to
+            payload["reasoning_effort"] = None  # Sarvam: null turns reasoning off
     elif cfg["name"] == "deepseek":
         payload["thinking"] = {"type": "disabled"}
     try:
@@ -199,11 +200,27 @@ def _openai_style(cfg, system, prompt, attachments, max_tokens):
     return text, choice.get("finish_reason") == "length"
 
 
+SARVAM_PICTURE_MODELS = ("gemma4", "glm5.3-flash", "deepseekv4.1-flash-1017")
+
+
+def _for_pictures(cfg):
+    """Some providers read pictures only with a particular model.  Sarvam's writing models take
+    text only: pictures go to its newer (v2) address and a model that accepts them."""
+    if cfg["name"] == "sarvam":
+        model = cfg["model"] if cfg["model"] in SARVAM_PICTURE_MODELS else SARVAM_PICTURE_MODELS[0]
+        return dict(cfg, base="https://api.sarvam.ai/v2", model=model)
+    if cfg["name"] == "deepseek":
+        return dict(cfg, model="deepseek-flash")
+    return cfg
+
+
 def complete(system, prompt, attachments=(), max_tokens=8000, provider=None):
     """Return the model's text.  attachments: (name, mime type, bytes)."""
     cfg = settings(provider)
     if not cfg["model"]:
         raise AIError("Pick a model for %s in AI Settings." % cfg["label"])
+    if any(mime in IMAGE_TYPES for _, mime, _ in attachments):
+        cfg = _for_pictures(cfg)
     send = _anthropic if cfg["name"] == "anthropic" else _openai_style
     text, cut = "", False
     for limit in (max_tokens, min(32000, max_tokens * 3)):

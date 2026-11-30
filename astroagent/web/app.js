@@ -23,6 +23,7 @@ async function api(name, body = {}) {
   return data;
 }
 
+document.addEventListener("click", (e) => { if (e.target.id === "banner") e.target.hidden = true; });
 function banner(text, error = false) {
   const b = $("#banner");
   b.hidden = !text; b.textContent = text || ""; b.className = "banner" + (error ? " err" : "");

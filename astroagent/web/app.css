@@ -274,3 +274,9 @@ fieldset.card { margin: 0 0 16px; min-width: 0; }
   .hs { min-width: 20px; font-size: 12px; margin-right: 2px; }
 }
 .camera label.check { flex-wrap: nowrap; align-items: flex-start; } .camera label.check input { margin-top: 4px; }
+
+/* messages float above the bottom edge, so they are seen wherever the page is scrolled; tap to close */
+#banner { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 40;
+  max-width: 720px; margin: 0 auto; box-shadow: 0 6px 24px #0006; cursor: pointer; max-height: 40vh; overflow: auto; }
+.camera .shot img { max-height: 34vh; }
+.camera .reading .banner { margin: 10px 0 0; }
