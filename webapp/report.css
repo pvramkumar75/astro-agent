@@ -47,6 +47,7 @@ svg.kpchart { width: 100%; height: auto; font-family: "Segoe UI", Arial, sans-se
   main { padding: 0; max-width: none; }
   .cover { min-height: 255mm; }
 }
+.kpchart .hit { fill: none; }
 
 .toolbar { position: sticky; top: 0; z-index: 5; text-align: center; padding: 8px; background: #241547; }
 .toolbar button { font: 600 15px "Segoe UI", Arial, sans-serif; padding: 10px 18px; border-radius: 8px; border: 1px solid #c99a2e; background: #f0cf75; color: #2b1d0e; }

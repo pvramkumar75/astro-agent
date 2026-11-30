@@ -8,6 +8,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const A = await import(path.join(ROOT, "webapp/js/astro.js").replace(/\\/g, "/").replace(/^/, "file:///"));
 const E = await import(path.join(ROOT, "webapp/js/engine.js").replace(/\\/g, "/").replace(/^/, "file:///"));
 
+const P = await import(path.join(ROOT, "webapp/js/panchang.js").replace(/\\/g, "/").replace(/^/, "file:///"));
 const bin = readFileSync(path.join(ROOT, "astroagent/data/de440_1900_2100.bin"));
 A.loadKernel(bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength));
 const book = JSON.parse(gunzipSync(readFileSync(path.join(ROOT, "astroagent/data/rulebook.json.gz"))).toString("utf8"));
@@ -59,4 +60,7 @@ result._rectify = { verdict: r.verdict, bands: r.bands.map((x) => [x.from, x.to,
 const ms = E.matterList(book, false, "male");
 result._ask = Object.fromEntries(["house", "When will I get married?", "car", "foreign settle", "promotion", "health problems"]
   .map((q) => [q, E.matchQuestion(q, ms).map((m) => m.id)]));
+const natal = E.build(cases[1].details);
+result._panchang = JSON.parse(readFileSync(path.join(ROOT, "tools/parity_panchang.json"), "utf8"))
+  .map(([d, la, lo, tz, withBirth]) => P.compute(d, la, lo, tz, withBirth ? natal : null));
 process.stdout.write(JSON.stringify(result));

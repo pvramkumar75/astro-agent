@@ -5,7 +5,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from astroagent import chart, dasha, extras, predict, rectify, rulebook, timing  # noqa: E402
+from astroagent import chart, dasha, extras, panchang, predict, rectify, rulebook, timing  # noqa: E402
 
 NOW_JD = 2461372.0  # fixed "today" so both engines search the same windows
 
@@ -65,6 +65,9 @@ def main():
     ms = predict.matter_list(book, False, "male")
     result["_ask"] = {q: [m["id"] for m in agent.match(q, ms)] for q in
                       ["house", "When will I get married?", "car", "foreign settle", "promotion", "health problems"]}
+    natal = chart.build(cases[1]["details"])
+    result["_panchang"] = [panchang.compute(d, la, lo, tz, natal if with_birth else None)
+                           for d, la, lo, tz, with_birth in json.loads((ROOT / "tools" / "parity_panchang.json").read_text())]
     print(json.dumps(result, ensure_ascii=False, default=list))
 
 

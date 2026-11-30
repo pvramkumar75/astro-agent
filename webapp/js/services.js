@@ -2,6 +2,7 @@
 // place search, AI providers, document reading, analysis, reports and questions.
 import * as A from "./astro.js";
 import * as E from "./engine.js";
+import * as P from "./panchang.js";
 
 export const VERSION = "__VERSION__";
 const NAMES = A.NAMES;
@@ -864,6 +865,48 @@ async function ask(question, details, options = {}, useAI = false) {
   return { answer, results, written_by: writtenBy };
 }
 
+// ================================================================= AI reading of the whole chart (agent.py chart_reading)
+const AREAS = [["Marriage", (m) => m.category === "Marriage"],
+  ["Career", (m) => m.category === "Career" || /job|promotion|salary|profession/i.test(m.name)],
+  ["Wealth", (m) => m.category === "Income" || m.category === "Losses"], ["Children", (m) => m.category === "Child Birth"],
+  ["Property", (m) => m.category === "Property"], ["Travel", (m) => m.category === "Travel"]];
+
+function chartFacts(a) {
+  const c = a.chart, p = a.profile || {};
+  const facts = { lagna: `${c.cusps[0].sign_name} ${A.dms(c.cusps[0].deg)}, star ${c.cusps[0].star_name}, sub lord ${NAMES[c.cusps[0].sub_lord]}`,
+    moon: `${c.planets.Mo.sign_name}, star ${c.planets.Mo.star_name} pada ${c.planets.Mo.pada}, house ${c.planets.Mo.house}`,
+    strongest_planet: NAMES[c.strength[0].planet], mindset_keywords: (p.mindset || {}).text || "",
+    temperament_traits: ((p.temperament || {}).traits || "").slice(0, 600),
+    running_period: a.running.slice(0, 3).map((x) => NAMES[x.lords[x.lords.length - 1]]).join(" - "),
+    punarpoo: a.punarpoo.summary,
+    cusp_chains: Object.fromEntries([1, 2, 5, 7, 10, 11].map((h) => [String(h), a.cusp_readings[h - 1].chain.slice(0, 2)])), areas: {} };
+  for (const [name, test] of AREAS) {
+    facts.areas[name] = a.matters.filter((m) => test(m) && !m.adverse).sort((x, y) => y.strength - x.strength).slice(0, 5)
+      .map((m) => ({ id: m.id, matter: short(m.name, 80), verdict: m.verdict }));
+  }
+  facts.needs_care = a.matters.filter((m) => m.adverse && m.verdict === "Indicated").slice(0, 5).map((m) => ({ id: m.id, matter: short(m.name, 80) }));
+  return facts;
+}
+
+async function chartReading(d, options) {
+  book();
+  const a = analyse(d, Object.assign({}, options || {}, { relation: 1 }));
+  const blob = JSON.stringify(chartFacts(a));
+  const text = await complete(systemFor(loadSettings().language), `PERSON: ${JSON.stringify({ name: d.name, gender: d.gender })}
+FACTS: ${blob}
+
+Write a warm, plain-language reading of this birth chart in 6 to 9 short paragraphs with a heading for each (use '# Heading'): the person's nature, mind, the strongest themes, then marriage, career, wealth, children, property and travel as the facts show them, the period now running, and gentle guidance. Cite rule ids.`, [], 5000);
+  const [checked, problems] = check(text, idsIn(blob), yearsIn(blob));
+  return { text: checked, checks: problems, provider: aiConfig().label };
+}
+
+function panchang(body) {
+  const d = body.details || {};
+  let birth = null;
+  if (["date", "time", "tz", "lat", "lon"].every((k) => String(d[k] ?? "").trim())) { try { birth = E.build(d); } catch (e) { birth = null; } }
+  return P.compute(String(body.date), body.lat, body.lon, body.tz, birth);
+}
+
 // ================================================================= updates (service worker)
 let UPDATE = null;
 export function setUpdateAvailable(info) { UPDATE = info; }
@@ -923,6 +966,8 @@ export async function api(name, body = {}, progress = () => {}) {
     case "forget": DOCS.delete(body.id); return {};
     case "report": return { html: await createReport(Object.assign({}, body, { details: details(body) }), progress) };
     case "event-types": return { types: E.eventTypes() };
+    case "panchang": return panchang(body);
+    case "chart-reading": return chartReading(details(body), body.options || {});
     case "rectify": return E.rectify(details(body), body.events || [], body.window || 30, body.step || 1);
     case "update-check": return checkUpdate();
     case "update-settings": { const s = loadSettings(); s.update_check = !!body.enabled; saveSettings(s); return updateStatus(); }

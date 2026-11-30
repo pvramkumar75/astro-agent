@@ -972,13 +972,13 @@ const xesc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", 
 export function drawChart(chart, title = "") {
   const items = {};
   for (let s = 0; s < 12; s++) items[s] = [];
-  chart.cusps.forEach((c, i) => items[c.sign].push([c.deg, ROMAN[i], c, "cusp"]));
+  chart.cusps.forEach((c, i) => items[c.sign].push([c.deg, ROMAN[i], c, "cusp", "c" + (i + 1)]));
   for (const code of PLANETS.concat(OUTER)) {
     const p = chart.planets[code];
-    items[p.sign].push([p.deg, code + (p.retro ? " R" : ""), p, p.retro ? "retro" : OUTER.includes(code) ? "outer" : "planet"]);
+    items[p.sign].push([p.deg, code + (p.retro ? " R" : ""), p, p.retro ? "retro" : OUTER.includes(code) ? "outer" : "planet", code]);
   }
   const f = chart.fortuna;
-  items[f.sign].push([f.deg, "Fo", f, "outer"]);
+  items[f.sign].push([f.deg, "Fo", f, "outer", "Fo"]);
   const out = [`<svg class="kpchart" viewBox="0 0 ${W * 4 + 4} ${H * 4 + 4}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="South Indian KP chart">`];
   for (const [signStr, [col, row]] of Object.entries(CELLS)) {
     const sign = +signStr, x = col * W + 2, y = row * H + 2;
@@ -987,9 +987,9 @@ export function drawChart(chart, title = "") {
     out.push(`<text class="sign" x="${x + 7}" y="${y + 17}">${GLYPHS[sign]} ${SIGNS[sign].toUpperCase()}</text>`);
     out.push(`<text class="sign" x="${x + W - 7}" y="${y + 17}" text-anchor="end">${SIGN_LORDS[sign]}</text>`);
     const step = Math.min(18, (H - 34) / Math.max(1, content.length)), size = Math.min(14, step - 1);
-    content.forEach(([deg, label, data, kind], n) => {
+    content.forEach(([deg, label, data, kind, pick], n) => {
       const ty = (y + 24 + step * (n + 0.75)).toFixed(1);
-      out.push(`<g class="${kind}" style="font-size:${size.toFixed(1)}px"><text x="${x + 9}" y="${ty}" class="lbl">${label}</text><text x="${x + 58}" y="${ty}">${xesc(A.dms(deg))}</text><text class="lords" x="${x + W - 8}" y="${ty}" text-anchor="end">${data.star_lord}·${data.sub_lord}</text></g>`);
+      out.push(`<g class="${kind} pick" data-pick="${pick}" style="font-size:${size.toFixed(1)}px"><rect class="hit" x="${x + 3}" y="${(+ty - step * 0.8).toFixed(1)}" width="${W - 6}" height="${step.toFixed(1)}"/><text x="${x + 9}" y="${ty}" class="lbl">${label}</text><text x="${x + 58}" y="${ty}">${xesc(A.dms(deg))}</text><text class="lords" x="${x + W - 8}" y="${ty}" text-anchor="end">${data.star_lord}·${data.sub_lord}</text></g>`);
     });
   }
   const d = chart.details, cx = W * 2 + 2;

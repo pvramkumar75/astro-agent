@@ -115,3 +115,54 @@ def ask(question, details, options=None, use_ai=False, language="English"):
             answer += "\n\n(Automatic check: %s.)" % "; ".join(problems)
         written_by = ai.settings()["label"]
     return {"answer": answer, "results": results, "written_by": written_by}
+
+
+# ---------------------------------------------------------------- AI reading of the whole chart
+
+AREAS = (("Marriage", lambda m: m["category"] == "Marriage"),
+         ("Career", lambda m: m["category"] == "Career" or re.search(r"job|promotion|salary|profession", m["name"], re.I)),
+         ("Wealth", lambda m: m["category"] in ("Income", "Losses")),
+         ("Children", lambda m: m["category"] == "Child Birth"),
+         ("Property", lambda m: m["category"] == "Property"),
+         ("Travel", lambda m: m["category"] == "Travel"))
+
+
+def chart_facts(analysis):
+    """A compact, rule-engine-only summary of the chart for the AI to word."""
+    c, p = analysis["chart"], analysis.get("profile") or {}
+    facts = {"lagna": "%s %s, star %s, sub lord %s" % (c["cusps"][0]["sign_name"], kp.dms(c["cusps"][0]["deg"]),
+                                                      c["cusps"][0]["star_name"], kp.NAMES[c["cusps"][0]["sub_lord"]]),
+             "moon": "%s, star %s pada %d, house %d" % (c["planets"]["Mo"]["sign_name"], c["planets"]["Mo"]["star_name"],
+                                                     c["planets"]["Mo"]["pada"], c["planets"]["Mo"]["house"]),
+             "strongest_planet": kp.NAMES[c["strength"][0]["planet"]],
+             "mindset_keywords": (p.get("mindset") or {}).get("text", ""),
+             "temperament_traits": (p.get("temperament") or {}).get("traits", "")[:600],
+             "running_period": " - ".join(kp.NAMES[x["lords"][-1]] for x in analysis["running"][:3]),
+             "punarpoo": analysis["punarpoo"]["summary"],
+             "cusp_chains": {str(h): analysis["cusp_readings"][h - 1]["chain"][:2] for h in (1, 2, 5, 7, 10, 11)},
+             "areas": {}}
+    for name, test in AREAS:
+        picked = [m for m in analysis["matters"] if test(m) and not m["adverse"]]
+        picked.sort(key=lambda m: -m["strength"])
+        facts["areas"][name] = [{"id": m["id"], "matter": report._short(m["name"], 80), "verdict": m["verdict"]}
+                                for m in picked[:5]]
+    care = [m for m in analysis["matters"] if m["adverse"] and m["verdict"] == "Indicated"]
+    facts["needs_care"] = [{"id": m["id"], "matter": report._short(m["name"], 80)} for m in care[:5]]
+    return facts
+
+
+def chart_reading(details, options=None, language="English"):
+    if not rulebook.load():
+        raise ValueError("Load the rule book first.")
+    analysis = service.analyse(details, dict(options or {}, relation=1))
+    blob = json.dumps(chart_facts(analysis), ensure_ascii=False)
+    system = report._SYSTEM % re.sub(r"[^A-Za-z ()-]", "", language)[:40]
+    text = ai.complete(system, "PERSON: %s\nFACTS: %s\n\nWrite a warm, plain-language reading of this birth chart "
+                       "in 6 to 9 short paragraphs with a heading for each (use '# Heading'): the person's nature, "
+                       "mind, the strongest themes, then marriage, career, wealth, children, property and travel as "
+                       "the facts show them, the period now running, and gentle guidance. Cite rule ids."
+                       % (json.dumps({k: details.get(k) for k in ("name", "gender")}, ensure_ascii=False), blob),
+                       max_tokens=5000)
+    text, problems = report._check(text, set(re.findall(r"\b[MRJ]\d+\b", blob)),
+                                   set(re.findall(r"\b(?:19|20)\d\d\b", blob)))
+    return {"text": text, "checks": problems, "provider": ai.settings()["label"]}

@@ -47,3 +47,4 @@ svg.kpchart { width: 100%; height: auto; font-family: "Segoe UI", Arial, sans-se
   main { padding: 0; max-width: none; }
   .cover { min-height: 255mm; }
 }
+.kpchart .hit { fill: none; }

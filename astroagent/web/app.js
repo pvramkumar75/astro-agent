@@ -161,6 +161,8 @@ function renderAll() {
   if (c.note) banner(c.note);
   if (!a.rulebook.loaded) banner("The chart is ready, but predictions need the rule book. Load it in Settings.", true);
   $("#svg").innerHTML = a.svg;
+  $("#pick").innerHTML = ""; $("#reading").innerHTML = "";
+  if (pcData && pcData.personal === undefined) pcData = null; // Panchangam can now add Tarabalam for this chart
   renderTables(a); renderPeriods(a);
   renderMatters(a); renderCusps(a); renderTimingSelect(a);
 }
@@ -201,29 +203,95 @@ function renderPeriods(a) {
   $("#bhuktis").innerHTML = a.dashas.map((b) => `<details class="matter"><summary><span class="nm"><b>${lords(b.lords)}</b></span><span class="cat">${b.start} → ${b.end}</span></summary><div class="body">${table(["Antara", "From", "To"], b.antaras.map((x) => [N[x.lords.at(-1)], x.start, x.end]))}</div></details>`).join("");
 }
 
+// ---------------------------------------------------------------- predictions, grouped by life area
+const CAREER_WORDS = /job|promotion|salary|recognition|profession|service|consulting|resign|termination|suspension/i;
+const HEALTH_WORDS = /health|disease|illness|surgery|accident|hospital|recovery|depression|addiction|blind|insan|madness|lagna|cure/i;
+const AREAS = [
+  { id: "marriage", label: "Marriage", icon: "💍", cusp: 7, test: (m) => m.category === "Marriage" },
+  { id: "career", label: "Career", icon: "💼", cusp: 10, test: (m) => m.category === "Career" || CAREER_WORDS.test(m.name) },
+  { id: "wealth", label: "Wealth", icon: "💰", cusp: 2, test: (m) => m.category === "Income" || m.category === "Losses" },
+  { id: "children", label: "Children", icon: "👶", cusp: 5, test: (m) => m.category === "Child Birth" },
+  { id: "property", label: "Property", icon: "🏠", cusp: 4, test: (m) => m.category === "Property" },
+  { id: "travel", label: "Travel", icon: "✈️", cusp: 12, test: (m) => m.category === "Travel" },
+  { id: "health", label: "Health", icon: "🩺", cusp: 6, test: (m) => HEALTH_WORDS.test(m.name) },
+  { id: "education", label: "Education", icon: "📚", cusp: 9, test: (m) => /school|education|studies|degree/i.test(m.name) },
+  { id: "other", label: "Other", icon: "✦", cusp: 1, test: () => true },
+];
+const areaOf = (m) => AREAS.find((a) => a.test(m)).id;
+const GOODV = ["Promised", "Promised with Difficulty", "Delayed"];
+state.area = state.area || "marriage";
+
 function renderMatters(a) {
-  if (!a.matters) { $("#matters").innerHTML = "<p class='muted'>Load the rule book in Settings to see predictions.</p>"; return; }
-  const cats = [...new Set(a.matters.map((m) => m.category))];
-  $("#mCat").innerHTML = `<option value="">All areas</option>` + cats.map((c) => `<option>${esc(c)}</option>`).join("");
+  if (!a.matters) { $("#mAreas").innerHTML = ""; $("#matters").innerHTML = "<p class='muted'>Unlock the rule book in Settings to see predictions.</p>"; return; }
+  for (const m of a.matters) m.area = areaOf(m);
   const vs = [...new Set(a.matters.map((m) => m.verdict))];
   $("#mVerdict").innerHTML = `<option value="">All verdicts</option>` + vs.map((v) => `<option>${esc(v)}</option>`).join("");
+  $("#mAreas").innerHTML = AREAS.map((ar) => {
+    const ms = a.matters.filter((m) => m.area === ar.id);
+    const good = ms.filter((m) => !m.adverse && GOODV.includes(m.verdict)).length;
+    return `<button role="tab" data-area="${ar.id}" class="chip${state.area === ar.id ? " on" : ""}">${ar.icon} ${ar.label}<small>${good}/${ms.length}</small></button>`;
+  }).join("");
   drawMatters();
 }
-["input", "change"].forEach((t) => { $("#mFilter").addEventListener(t, drawMatters); $("#mCat").addEventListener(t, drawMatters); $("#mVerdict").addEventListener(t, drawMatters); });
+$("#mAreas").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-area]"); if (!b) return;
+  state.area = b.dataset.area; $$("#mAreas .chip").forEach((c) => c.classList.toggle("on", c === b));
+  b.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
+  drawMatters();
+});
+["input", "change"].forEach((t) => { $("#mFilter").addEventListener(t, drawMatters); $("#mVerdict").addEventListener(t, drawMatters); });
+
+const hs = (h) => (h && h.length ? h.join(", ") : "none");
+// "house 6, which works" / "houses 6, 8, which work"
+const housesWork = (h) => (h.length === 1 ? `house ${h[0]}, which works` : `houses ${h.join(", ")}, which work`);
+function basisLine(m) {
+  const P = state.analysis.chart.planets, sl = P[m.sl];
+  return `<b>${nthText(m.house)} cusp</b> → sub lord <b>${N[m.csl]}</b> → star lord <b>${N[m.sl]}</b> (in house ${sl.house}${sl.owns.length ? ", owns " + sl.owns.join(", ") : ""}) · rule needs <b>${hs(m.target)}</b> · chain gives <b>${hs(m.met)}</b>`;
+}
+function why(m) {
+  if (m.adverse) {
+    if (m.verdict === "Indicated") return `This difficulty is shown: the deciding star lord connects to its houses ${hs(m.met_dep.concat(m.met_own))}.`;
+    if (m.verdict === "Mildly Indicated") return `Only partly shown: some of its houses (${hs(m.met)}) are connected, not all of them firmly.`;
+    return `Not shown: the houses this difficulty needs (${hs(m.target)}) are not firmly connected${m.cautions.length ? "; " + m.cautions[0].replace(/\.$/, "") : ""}.`;
+  }
+  switch (m.verdict) {
+    case "Promised": return m.met_dep.length ? `Promised: the star lord is placed in house ${hs(m.met_dep)}, which the rule needs (placement decides).`
+      : `Promised: the star lord owns house ${hs(m.met_own)}, which the rule needs (ownership supports).`;
+    case "Promised with Difficulty": return `Promised, with difficulty: the rule houses ${hs(m.met)} are connected, but so is ${housesWork(m.against)} against this matter.`;
+    case "Delayed": return `Promised but delayed: ${(m.cautions.find((c) => /Delay/.test(c)) || "a retrograde planet in the chain slows it").replace(/\.$/, "")}.`;
+    case "Weak": return `Weak: the rule houses (${hs(m.met_other)}) come only through planets conjunct or opposite, not through the star lord itself.`;
+    case "Difficult": return `Difficult: the star lord is placed in ${housesWork(m.against)} against this matter.`;
+    case "Denied": return `Denied: the star lord ${N[m.sl]} is retrograde; the toolkit reads a retrograde star lord as denial.`;
+    case "Not Promised": return `Not promised: none of the houses the rule needs (${hs(m.target)}) connect to this cusp's chain.`;
+    default: return "";
+  }
+}
+const nthText = (n) => n + ({ 1: "st", 2: "nd", 3: "rd" }[n] || "th");
 
 function matterBody(m) {
-  return `<div class="chain">${m.chain.map((l) => `<p>${esc(l)}</p>`).join("")}</div>
-    <p><b>Rule:</b> cusp ${m.house}${m.house !== m.primary ? ` (rotated from ${m.primary})` : ""} → ${esc(m.rule)} · <b>houses met:</b> ${list(m.met)}${m.against.length ? ` · <b>against:</b> ${list(m.against)}` : ""}</p>
+  return `<h4>Full chain</h4><div class="chain">${m.chain.map((l) => `<p>${esc(l)}</p>`).join("")}</div>
+    <p><b>Rule:</b> cusp ${m.house}${m.house !== m.primary ? ` (rotated from ${m.primary})` : ""} → ${esc(m.rule)}</p>
     ${m.cautions.map((c) => `<p class="muted">⚠ ${esc(c)}</p>`).join("")}${m.notes.map((c) => `<p class="muted">• ${esc(c)}</p>`).join("")}
-    <button data-periods="${m.id}" data-adverse="${m.adverse ? 1 : ""}">Find periods and checklist</button><div class="periods"></div>`;
+    <button data-periods="${m.id}" data-adverse="${m.adverse ? 1 : ""}">When? Find periods and checklist</button><div class="periods"></div>`;
 }
 
 function drawMatters() {
   const a = state.analysis; if (!a || !a.matters) return;
-  const q = $("#mFilter").value.toLowerCase(), cat = $("#mCat").value, v = $("#mVerdict").value;
-  const shown = a.matters.filter((m) => (!q || m.name.toLowerCase().includes(q) || m.category.toLowerCase().includes(q)) && (!cat || m.category === cat) && (!v || m.verdict === v));
-  $("#matters").innerHTML = `<p class="muted">${shown.length} of ${a.matters.length} rule-book matters. Green = favourable promise; for difficulty rules, red means the difficulty is indicated.</p>` +
-    shown.map((m) => `<details class="matter"><summary><span class="id">${m.id}</span><span class="nm">${esc(m.name)}</span><span class="cat">${esc(m.category)} · cusp ${m.house}</span>${pill(m.verdict, m.adverse)}</summary><div class="body">${matterBody(m)}</div></details>`).join("");
+  const ar = AREAS.find((x) => x.id === state.area) || AREAS[0];
+  const q = $("#mFilter").value.toLowerCase(), v = $("#mVerdict").value;
+  const inArea = a.matters.filter((m) => m.area === ar.id);
+  const shown = inArea.filter((m) => (!q || m.name.toLowerCase().includes(q)) && (!v || m.verdict === v))
+    // the general matter first ("Marriage" before "Marriage through advertisement"), difficulties last
+    .sort((x, y) => (x.adverse - y.adverse) || (x.name.length - y.name.length));
+  const reading = a.cusp_readings && a.cusp_readings[ar.cusp - 1];
+  const tally = {};
+  for (const m of inArea) tally[m.verdict] = (tally[m.verdict] || 0) + 1;
+  $("#mAreaHead").innerHTML = `<div class="area-head"><h3>${ar.icon} ${ar.label}</h3>
+    <p class="muted">${Object.entries(tally).map(([k, n]) => `${n} ${esc(k.toLowerCase())}`).join(" · ")}</p>
+    ${reading ? `<details class="area-basis"><summary>Basis for ${ar.label.toLowerCase()}: the ${nthText(ar.cusp)} cusp chain</summary><div class="chain">${reading.chain.map((l) => `<p>${esc(l)}</p>`).join("")}</div></details>` : ""}</div>`;
+  $("#matters").innerHTML = (shown.length ? "" : "<p class='muted'>No matters match.</p>") +
+    shown.map((m) => `<details class="matter v-${m.adverse ? "adv" : GOODV.includes(m.verdict) ? "ok" : "no"}"><summary><span class="id">${m.id}</span><span class="nm">${esc(m.name)}</span><span class="cat">cusp ${m.house}</span>${pill(m.verdict, m.adverse)}
+      <span class="basis">${basisLine(m)}</span><span class="why">${esc(why(m))}</span><span class="more">Tap for the full chain and timing ▾</span></summary><div class="body">${matterBody(m)}</div></details>`).join("");
 }
 
 function algorithmHtml(alg) {
@@ -335,6 +403,8 @@ function renderStatus(s) {
   const ready = ai.ready;
   const active = ai.providers.find((p) => p.id === ai.provider);
   for (const id of ["#rAI", "#askAI", "#docAI"]) { $(id).disabled = !ready; if (!ready) $(id).checked = false; }
+  $("#readChart").disabled = !ready;
+  $("#readChart").title = ready ? "" : "Save an AI key in Settings first";
   $("#rAIname").textContent = ready ? `(${active.label}, ${active.model})` : "(save an API key in Settings first)";
   if (!s.pdf) $("#rPdf").title = "No Edge/Chrome found: use Print and choose Save as PDF.";
 }
@@ -370,6 +440,213 @@ $("#rbGo").addEventListener("click", (e) => busy(e.target, async () => {
   const r = await api("unlock", { passphrase: $("#rbPass").value }); $("#rbPass").value = "";
   renderStatus(Object.assign(state.status, { rulebook: r.rulebook })); banner("");
   $("#rbOut").innerHTML = "<p class='found'>✓ Rules unlocked. You won't be asked again. Go to Birth details to cast a chart.</p>";
+}));
+
+// ---------------------------------------------------------------- Panchangam (interactive day view)
+const GLYPH = { Su: "☉", Mo: "☽", Ma: "♂", Me: "☿", Ju: "♃", Ve: "♀", Sa: "♄", Ra: "☊", Ke: "☋" };
+const pc = Object.assign({ date: "" }, JSON.parse(localStorage.getItem("astro-pc") || "{}"));
+let pcData = null;
+const jdNow = () => 2440587.5 + Date.now() / 86400000;
+
+function placeToday(tz) {
+  if (/^[+-]/.test(tz)) {
+    const [h, m] = tz.slice(1).split(":");
+    const off = (tz[0] === "-" ? -1 : 1) * (+h * 60 + +(m || 0));
+    return new Date(Date.now() + off * 60000).toISOString().slice(0, 10);
+  }
+  try { return new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()); }
+  catch (e) { return new Date().toISOString().slice(0, 10); }
+}
+function shiftDate(iso, days) {
+  const d = new Date(iso + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10);
+}
+function inMinutes(jd) {
+  const mins = Math.round((jd - jdNow()) * 1440);
+  const h = Math.floor(Math.abs(mins) / 60), m = Math.abs(mins) % 60;
+  return (h ? `${h} h ` : "") + `${m} min`;
+}
+function savePc() { localStorage.setItem("astro-pc", JSON.stringify({ name: pc.name, lat: pc.lat, lon: pc.lon, tz: pc.tz })); }
+
+function defaultPlace() {
+  if (pc.lat !== undefined && pc.tz) return true;
+  const f = new FormData(form);
+  if (f.get("lat") && f.get("lon") && f.get("tz")) {
+    Object.assign(pc, { name: f.get("place") || "Birth place", lat: +f.get("lat"), lon: +f.get("lon"), tz: f.get("tz") });
+    return true;
+  }
+  return false;
+}
+
+async function loadPanchang() {
+  if (!defaultPlace()) { $("#pcPlaceName").textContent = "Choose a place →"; return; }
+  if (!pc.date) pc.date = placeToday(pc.tz);
+  $("#pcDate").value = pc.date;
+  $("#pcPlaceName").innerHTML = `<b>${esc(pc.name || "Place")}</b> <span class="muted">(${(+pc.lat).toFixed(2)}, ${(+pc.lon).toFixed(2)} · ${esc(pc.tz)})</span>`;
+  $("#pcOut").innerHTML = `<p class="progress card">Calculating the Panchangam…</p>`;
+  try {
+    const { details } = readForm();
+    pcData = await api("panchang", { date: pc.date, lat: pc.lat, lon: pc.lon, tz: pc.tz, details });
+    drawPanchang();
+  } catch (e) { $("#pcOut").innerHTML = ""; banner(e.message, true); }
+}
+
+function currentOf(list, now) {
+  return list.find((x) => (x.since_jd === null || x.since_jd <= now) && (x.until_jd === null || now < x.until_jd)) || null;
+}
+
+function drawPanchang() {
+  const p = pcData; if (!p) return;
+  const now = jdNow(), live = now >= p.sunrise_jd && now < p.next_sunrise_jd;
+  const limb = (key, label, icon, extra = (x) => "") => {
+    const items = p[key];
+    return `<div class="limb"><div class="limb-h">${icon} ${label}</div>${items.map((x) => {
+      const on = live && currentOf([x], now);
+      return `<div class="limb-i${on ? " now" : ""}"><b>${esc(x.name)}</b>${extra(x)}<span>${x.until ? "until " + esc(x.until) : ""}</span>${on ? "<em>now</em>" : ""}</div>`;
+    }).join("")}</div>`;
+  };
+  let nowCard = "";
+  if (live) {
+    const t = currentOf(p.tithi, now), s = currentOf(p.nakshatra, now), y = currentOf(p.yoga, now), k = currentOf(p.karana, now);
+    const hora = p.horas.find((x) => x.start_jd <= now && now < x.end_jd);
+    const active = p.periods.filter((x) => x.start_jd <= now && now < x.end_jd);
+    const next = p.periods.filter((x) => x.start_jd > now).sort((a, b) => a.start_jd - b.start_jd)[0];
+    nowCard = `<div class="card now-card"><h2>Right now</h2><div class="now-grid">
+      <div><small>Tithi</small><b>${esc(t ? t.name : "-")}</b>${t && t.until_jd ? `<span>changes in ${inMinutes(t.until_jd)}</span>` : ""}</div>
+      <div><small>Nakshatra</small><b>${esc(s ? s.name : "-")}</b>${s && s.until_jd ? `<span>changes in ${inMinutes(s.until_jd)}</span>` : ""}</div>
+      <div><small>Yoga · Karana</small><b>${esc(y ? y.name : "-")} · ${esc(k ? k.name : "-")}</b></div>
+      <div><small>Hora</small><b>${hora ? GLYPH[hora.planet] + " " + esc(hora.name) : "-"}</b>${hora ? `<span>until ${esc(hora.end)}</span>` : ""}</div></div>
+      ${active.map((x) => `<p class="now-alert ${x.kind}">${x.kind === "bad" ? "⚠" : "✓"} <b>${esc(x.name)}</b> is on now, ends in ${inMinutes(x.end_jd)} (${esc(x.end)})</p>`).join("")}
+      ${next ? `<p class="muted">Next: <b>${esc(next.name)}</b> at ${esc(next.start)}, in ${inMinutes(next.start_jd)}.</p>` : ""}</div>`;
+  }
+  const span = p.next_sunrise_jd - p.sunrise_jd, pos = (jd) => Math.max(0, Math.min(100, ((jd - p.sunrise_jd) / span) * 100));
+  const segs = p.periods.map((x, i) => `<button class="seg ${x.kind}" data-seg="${i}" style="left:${pos(x.start_jd)}%;width:${Math.max(0.6, pos(x.end_jd) - pos(x.start_jd))}%" title="${esc(x.name)} ${esc(x.start)}–${esc(x.end)}"></button>`).join("");
+  const timeline = `<div class="card"><h2>The day at a glance</h2>
+    ${live ? `<div class="tl-top"><span style="left:${pos(now)}%">▼ now</span></div>` : ""}
+    <div class="tl"><div class="tl-day" style="width:${pos(p.sunset_jd)}%"></div>${segs}${live ? `<div class="tl-now" style="left:${pos(now)}%"></div>` : ""}</div>
+    <div class="tl-scale"><span>☀ ${esc(p.sunrise)}</span><span style="left:${pos(p.sunset_jd)}%">🌇 ${esc(p.sunset)}</span><span class="r">☀ ${esc(p.next_sunrise)}</span></div>
+    <p id="segInfo" class="muted">Tap a coloured block to see what it is.</p>
+    <div class="legend"><span class="bad">Rahu, Yama, Gulika, Durmuhurtam</span><span class="good">Abhijit</span></div>
+    ${table(["Period", "From", "To", ""], p.periods.map((x) => [`<span class="dot ${x.kind}"></span>${esc(x.name)}`, esc(x.start), esc(x.end),
+      live && x.start_jd <= now && now < x.end_jd ? "<b>now</b>" : live && x.start_jd > now ? `in ${inMinutes(x.start_jd)}` : esc(x.note || "")]))}</div>`;
+  const horaNow = live ? p.horas.findIndex((x) => x.start_jd <= now && now < x.end_jd) : -1;
+  const horas = `<div class="card"><h2>Hora (planetary hours)</h2><div class="horas">${p.horas.map((x, i) =>
+    `<div class="hora${i === horaNow ? " now" : ""}${x.night ? " night" : ""}"><span class="g">${GLYPH[x.planet]}</span><b>${esc(x.name)}</b><small>${esc(x.start)}</small></div>`).join("")}</div>
+    <p class="muted">Day horas run sunrise to sunset, night horas sunset to the next sunrise; the first hora belongs to the weekday's lord.</p></div>`;
+  const cal = `<div class="card"><h2>Calendar</h2><div class="kv">
+    <b>Weekday</b><span>${esc(p.vara)}</span><b>Month (Amanta)</b><span>${esc(p.masa)} · ${esc(p.paksha)} paksha</span>
+    <b>Month (Purnimanta)</b><span>${esc(p.masa_purnimanta)}</span><b>Samvatsara</b><span>${esc(p.samvatsara)} · Shaka ${p.shaka} · Vikram ${p.vikram}</span>
+    <b>Ayana · Ritu</b><span>${esc(p.ayana)} · ${esc(p.ritu)}</span><b>Sun · Moon sign</b><span>${esc(p.sun_sign)} · ${esc(p.moon_sign)} (at sunrise)</span>
+    <b>Sunrise · Sunset</b><span>${esc(p.sunrise)} · ${esc(p.sunset)}</span><b>Ayanamsa</b><span>${esc(p.ayanamsa)}</span></div>
+    ${p.polar ? "<p class='banner'>The Sun does not rise or set here on this date; a 6 am – 6 pm day is used.</p>" : ""}</div>`;
+  let mine = "";
+  if (p.personal) {
+    const q = p.personal;
+    mine = `<div class="card personal"><h2>For ${esc((state.details && state.details.name) || "you")}</h2>
+      <p class="muted">Birth star ${esc(q.birth_star)}, Moon sign ${esc(q.birth_sign)} (from Birth details).</p>
+      ${q.taras.map((t, i) => {
+        const st = p.nakshatra[i], past = live && st && st.until_jd && st.until_jd < now, on = live && st && currentOf([st], now);
+        return `<p class="tara${past ? " past" : ""}${on ? " now" : ""}"><span class="pill ${t.good ? "v-good" : "v-bad"}">${esc(t.tara)} tara</span> while the Moon is in <b>${esc(t.star)}</b>${t.until ? " until " + esc(t.until) : ""}: ${esc(t.meaning)}${on ? " <em>now</em>" : past ? " <small>(over)</small>" : ""}</p>`;
+      }).join("")}
+      <p><span class="pill ${q.chandrabalam ? "v-good" : "v-bad"}">Chandrabalam ${q.chandrabalam ? "good" : "weak"}</span> The Moon is in the ${nthText(q.chandra_house)} sign from your Moon.</p></div>`;
+  }
+  $("#pcOut").innerHTML = nowCard + `<div class="card"><h2>Pancha Anga</h2><div class="limbs">
+    ${limb("tithi", "Tithi", "🌗")}${limb("nakshatra", "Nakshatra", "✨", (x) => ` <small>pada ${x.pada} · lord ${N[x.lord]}</small>`)}
+    ${limb("yoga", "Yoga", "🔗")}${limb("karana", "Karana", "◐")}
+    <div class="limb"><div class="limb-h">📅 Vara</div><div class="limb-i"><b>${esc(p.vara)}</b><span>lord ${N[p.vara_lord]}</span></div></div></div></div>`
+    + mine + timeline + horas + cal;
+}
+$("#pcOut").addEventListener("click", (e) => {
+  const s = e.target.closest("[data-seg]"); if (!s) return;
+  const x = pcData.periods[+s.dataset.seg];
+  $("#segInfo").innerHTML = `<b>${esc(x.name)}</b>: ${esc(x.start)} – ${esc(x.end)}${x.note ? " · " + esc(x.note) : ""}`;
+});
+$("#pcPrev").addEventListener("click", () => { pc.date = shiftDate(pc.date || placeToday(pc.tz || "UTC"), -1); loadPanchang(); });
+$("#pcNext").addEventListener("click", () => { pc.date = shiftDate(pc.date || placeToday(pc.tz || "UTC"), 1); loadPanchang(); });
+$("#pcToday").addEventListener("click", () => { pc.date = pc.tz ? placeToday(pc.tz) : ""; loadPanchang(); });
+$("#pcDate").addEventListener("change", (e) => { if (e.target.value) { pc.date = e.target.value; loadPanchang(); } });
+let pcItems = [], pcTimer = null;
+$("#pcPlace").addEventListener("input", () => {
+  clearTimeout(pcTimer);
+  pcTimer = setTimeout(async () => {
+    const q = $("#pcPlace").value.trim();
+    if (q.length < 2) { $("#pcPlaceList").hidden = true; return; }
+    pcItems = (await api("places", { q })).places;
+    $("#pcPlaceList").innerHTML = pcItems.map((p, i) => `<li data-i="${i}">${esc(p.name)}, ${esc(p.country)}</li>`).join("");
+    $("#pcPlaceList").hidden = !pcItems.length;
+  }, 250);
+});
+$("#pcPlaceList").addEventListener("mousedown", (e) => {
+  const li = e.target.closest("li"); if (!li) return;
+  const p = pcItems[li.dataset.i];
+  Object.assign(pc, { name: `${p.name}, ${p.country}`, lat: p.lat, lon: p.lon, tz: p.tz, date: "" });
+  savePc(); $("#pcPlace").value = ""; $("#pcPlaceList").hidden = true; loadPanchang();
+});
+$("#pcPlace").addEventListener("blur", () => setTimeout(() => { $("#pcPlaceList").hidden = true; }, 150));
+$("#pcHere").addEventListener("click", () => {
+  if (!navigator.geolocation) return banner("This device cannot share its location.", true);
+  banner("Finding your location…");
+  navigator.geolocation.getCurrentPosition((pos) => {
+    Object.assign(pc, { name: "My location", lat: +pos.coords.latitude.toFixed(4), lon: +pos.coords.longitude.toFixed(4),
+      tz: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", date: "" });
+    savePc(); banner(""); loadPanchang();
+  }, () => banner("Location was not shared. Type a city instead.", true), { timeout: 15000 });
+});
+setInterval(() => { if ($("#tab-today").classList.contains("on") && pcData) {
+  if (jdNow() >= pcData.next_sunrise_jd && pc.date === placeToday(pc.tz)) loadPanchang(); else drawPanchang(); } }, 60000);
+$$('.tabs button[data-tab="today"]').forEach((b) => b.addEventListener("click", () => { if (!pcData) loadPanchang(); }));
+
+// ---------------------------------------------------------------- chart: tap a planet or house
+$("#svg").addEventListener("click", (e) => {
+  const g = e.target.closest("[data-pick]"); if (!g || !state.analysis) return;
+  $$("#svg .pick.sel").forEach((x) => x.classList.remove("sel")); g.classList.add("sel");
+  showPick(g.dataset.pick);
+});
+function showPick(id) {
+  const a = state.analysis, c = a.chart;
+  let html;
+  if (id[0] === "c") {
+    const h = +id.slice(1), cu = c.cusps[h - 1], r = a.cusp_readings && a.cusp_readings[h - 1];
+    html = `<h3>House ${ROMAN[h - 1]} (${nthText(h)} cusp)</h3>
+      <p>${esc(cu.sign_name)} ${dms(cu.deg)} · star ${esc(cu.star_name)} · sign lord ${N[cu.sign_lord]}, star lord ${N[cu.star_lord]}, <b>sub lord ${N[cu.sub_lord]}</b></p>
+      ${r ? `<p class="muted">${esc(r.meaning.slice(0, 220))}…</p><div class="chain">${r.chain.map((l) => `<p>${esc(l)}</p>`).join("")}</div>
+      ${r.matches.filter((m) => m.grade === "decides").slice(0, 4).map((m) => `<p>• ${esc(m.promise)} <span class="muted">[${m.id}]</span></p>`).join("")}
+      <button data-gocusp="${h}">All rules for this house →</button>` : ""}`;
+  } else if (id === "Fo") {
+    const f = c.fortuna;
+    html = `<h3>Fortuna (Part of Fortune)</h3><p>${esc(f.sign_name)} ${dms(f.deg)} · ${esc(f.star_name)} · star lord ${N[f.star_lord]}, sub lord ${N[f.sub_lord]} · house ${f.house}</p>
+      <p class="muted">Lagna + Moon − Sun. The toolkit reads its house as where fortune and money flow.</p>`;
+  } else {
+    const p = c.planets[id], s = p.signification;
+    const lv = p.levels ? [1, 2, 3, 4].map((l) => { const hh = Object.keys(p.levels).filter((x) => p.levels[x] === l); return hh.length ? `L${l}: ${hh.join(", ")}` : ""; }).filter(Boolean).join(" · ") : "";
+    html = `<h3>${GLYPH[id] || ""} ${N[id]}${p.retro ? ' <span class="retro">retrograde</span>' : ""}</h3>
+      <p>${esc(p.sign_name)} ${dms(p.deg)} · ${esc(p.star_name)} pada ${p.pada} · house ${p.house}${p.owns && p.owns.length ? " · owns " + p.owns.join(", ") : ""}</p>
+      <p>Sign lord ${N[p.sign_lord]} · star lord ${N[p.star_lord]} · sub lord ${N[p.sub_lord]} · sub-sub ${N[p.ssub_lord]}</p>
+      ${s ? `<div class="kv"><b>Through star lord</b><span>placed ${hs(s.star.dep)} · owns ${hs(s.star.own)}</span><b>Through sub lord</b><span>placed ${hs(s.sub.dep)} · owns ${hs(s.sub.own)}</span>
+      ${s.conj.planets.length ? `<b>Conjunct</b><span>${s.conj.planets.map((x) => N[x]).join(", ")} → ${hs(s.conj.dep)}</span>` : ""}${s.opp.planets.length ? `<b>Opposed</b><span>${s.opp.planets.map((x) => N[x]).join(", ")} → ${hs(s.opp.dep)}</span>` : ""}
+      <b>Signifies</b><span>${lv || "-"}</span><b>Nature</b><span>${esc(p.nature)}${p.untenanted ? " · untenanted (no planet in its star)" : ""}</span></div>` : ""}`;
+  }
+  $("#pick").innerHTML = `<div class="pick-card">${html}<button class="close" aria-label="Close">✕</button></div>`;
+  $("#pick").scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+$("#pick").addEventListener("click", (e) => {
+  if (e.target.classList.contains("close")) { $("#pick").innerHTML = ""; $$("#svg .pick.sel").forEach((x) => x.classList.remove("sel")); }
+  const h = e.target.dataset && e.target.dataset.gocusp;
+  if (h) { state.cusp = +h; renderCusps(state.analysis); showTab("cusps"); }
+});
+
+// ---------------------------------------------------------------- chart: AI reading
+function lightMarkdown(text) {
+  return String(text).split(/\n{2,}/).map((blockText) => {
+    const t = esc(blockText.trim()).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+    return t.startsWith("#") ? `<h4>${t.replace(/^#+\s*/, "")}</h4>` : `<p>${t.replace(/\n/g, "<br>")}</p>`;
+  }).join("");
+}
+$("#readChart").addEventListener("click", (e) => busy(e.target, async () => {
+  $("#reading").innerHTML = `<p class="progress">Your AI is reading the chart…</p>`;
+  try {
+    const r = await api("chart-reading", { details: state.details, options: state.options });
+    $("#reading").innerHTML = `<div class="reading">${lightMarkdown(r.text)}</div><p class="muted">Written by ${esc(r.provider)} from the rule results.${r.checks.length ? " Automatic check: " + esc(r.checks.join("; ")) + "." : ""}</p>`;
+  } catch (err) { $("#reading").innerHTML = ""; throw err; }
 }));
 
 // ---------------------------------------------------------------- birth-time rectification
@@ -481,6 +758,9 @@ setInterval(async () => { try { const s = await api("status"); state.status.upda
         : "Welcome! First load the Prediction ToolKit rule book in Settings.", true);
       showTab("settings");
       if (state.status.rulebook.locked) $("#rbPass").focus();
+    } else if (defaultPlace()) {
+      showTab("today"); // open on today's Panchangam once a place is known
+      loadPanchang();
     }
   } catch (e) { banner(e.message, true); }
 })();

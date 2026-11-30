@@ -18,6 +18,7 @@
 </header>
 
 <nav class="tabs" role="tablist">
+  <button data-tab="today">🌅 Panchangam</button>
   <button data-tab="details" class="on">✦ Birth details</button>
   <button data-tab="rectify">⟲ Birth time</button>
   <button data-tab="chart" disabled>☉ Chart</button>
@@ -98,13 +99,36 @@
   </div>
 </section>
 
+<section id="tab-today" class="tab">
+  <div class="card pc-head">
+    <div class="pc-nav">
+      <button id="pcPrev" aria-label="Previous day">◀</button>
+      <input id="pcDate" type="date">
+      <button id="pcNext" aria-label="Next day">▶</button>
+      <button id="pcToday" class="primary">Today</button>
+    </div>
+    <div class="pc-place">
+      <span id="pcPlaceName" class="muted">Choose a place</span>
+      <label class="place pc-search"><input id="pcPlace" placeholder="Change place: type a city"><ul id="pcPlaceList" class="suggest" hidden></ul></label>
+      <button id="pcHere">📍 My location</button>
+    </div>
+  </div>
+  <div id="pcOut"><p class="muted card">Choose a place to see its Panchangam.</p></div>
+</section>
+
 <section id="tab-chart" class="tab">
   <div class="grid chart-grid">
-    <div class="card"><div id="svg"></div></div>
+    <div class="card"><div id="svg"></div><p class="muted tap-hint">Tap a planet or a house (I–XII) in the chart to see its details.</p><div id="pick"></div></div>
     <div class="card">
       <h2>Running period</h2><div id="running"></div>
       <h2>Vimshottari Dasa</h2><div id="maha"></div>
     </div>
+  </div>
+  <div class="card ai-card">
+    <h2>✨ Chart reading</h2>
+    <p class="muted">Your AI writes a plain-language reading of this chart, using only the rule engine's results (every statement cites its rule).</p>
+    <button id="readChart" class="primary">Explain my chart with AI</button>
+    <div id="reading"></div>
   </div>
   <div class="card"><h2>Planets</h2><div id="planetTable"></div></div>
   <div class="grid two">
@@ -124,9 +148,10 @@
 
 <section id="tab-predictions" class="tab">
   <div class="card">
+    <div id="mAreas" class="chips" role="tablist"></div>
+    <div id="mAreaHead"></div>
     <div class="filters">
-      <input id="mFilter" placeholder="Search matters: marriage, job, foreign…">
-      <select id="mCat"><option value="">All areas</option></select>
+      <input id="mFilter" placeholder="Search within this area…">
       <select id="mVerdict"><option value="">All verdicts</option></select>
     </div>
     <div id="matters"></div>

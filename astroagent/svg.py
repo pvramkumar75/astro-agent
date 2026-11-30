@@ -13,13 +13,13 @@ W, H = 230, 190
 def draw(chart, title=""):
     items = {s: [] for s in range(12)}
     for i, cusp in enumerate(chart["cusps"]):
-        items[cusp["sign"]].append((cusp["deg"], ROMAN[i], cusp, "cusp"))
+        items[cusp["sign"]].append((cusp["deg"], ROMAN[i], cusp, "cusp", "c%d" % (i + 1)))
     for code in kp.PLANETS + kp.OUTER:
         p = chart["planets"][code]
         kind = "retro" if p["retro"] else "outer" if code in kp.OUTER else "planet"
-        items[p["sign"]].append((p["deg"], code + (" R" if p["retro"] else ""), p, kind))
+        items[p["sign"]].append((p["deg"], code + (" R" if p["retro"] else ""), p, kind, code))
     f = chart["fortuna"]
-    items[f["sign"]].append((f["deg"], "Fo", f, "outer"))
+    items[f["sign"]].append((f["deg"], "Fo", f, "outer", "Fo"))
 
     out = ['<svg class="kpchart" viewBox="0 0 %d %d" xmlns="http://www.w3.org/2000/svg" role="img" '
            'aria-label="South Indian KP chart">' % (W * 4 + 4, H * 4 + 4)]
@@ -35,12 +35,15 @@ def draw(chart, title=""):
                    % (x + W - 7, y + 17, kp.SIGN_LORDS[sign]))
         step = min(18, (H - 34) / max(1, len(content)))
         size = min(14, step - 1)
-        for n, (deg, label, data, kind) in enumerate(content):
+        for n, (deg, label, data, kind, pick) in enumerate(content):
             ty = y + 24 + step * (n + 0.75)
-            out.append('<g class="%s" style="font-size:%.1fpx"><text x="%d" y="%.1f" class="lbl">%s</text>'
+            # a transparent strip behind each line makes it easy to tap
+            out.append('<g class="%s pick" data-pick="%s" style="font-size:%.1fpx"><rect class="hit" x="%d" y="%.1f" '
+                       'width="%d" height="%.1f"/><text x="%d" y="%.1f" class="lbl">%s</text>'
                        '<text x="%d" y="%.1f">%s</text><text class="lords" x="%d" y="%.1f" text-anchor="end">'
-                       '%s·%s</text></g>' % (kind, size, x + 9, ty, label, x + 58, ty, escape(kp.dms(deg)),
-                                             x + W - 8, ty, data["star_lord"], data["sub_lord"]))
+                       '%s·%s</text></g>' % (kind, pick, size, x + 3, ty - step * 0.8, W - 6, step, x + 9, ty, label,
+                                             x + 58, ty, escape(kp.dms(deg)), x + W - 8, ty,
+                                             data["star_lord"], data["sub_lord"]))
     details = chart["details"]
     cx = W * 2 + 2
     lines = [("name", title or details.get("name") or "Horoscope"),

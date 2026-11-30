@@ -81,8 +81,10 @@ def main(out):
         "index.html": [('src="app.js"', 'src="app.js%s"' % v), ('href="app.css"', 'href="app.css%s"' % v)],
         "app.js": [('from "./js/services.js"', 'from "./js/services.js%s"' % v)],
         "js/services.js": [('from "./astro.js"', 'from "./astro.js%s"' % v), ('from "./engine.js"', 'from "./engine.js%s"' % v),
+                           ('from "./panchang.js"', 'from "./panchang.js%s"' % v),
                            ("`../data/${name}`", "`../data/${name}%s`" % v), ('"../report.css"', '"../report.css%s"' % v)],
         "js/engine.js": [('from "./astro.js"', 'from "./astro.js%s"' % v)],
+        "js/panchang.js": [('from "./astro.js"', 'from "./astro.js%s"' % v)],
     }
     for name, pairs in stamps.items():
         path = out / name
