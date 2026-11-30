@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1d1140">
+<meta name="description" content="KP astrology agent: JPL-accurate charts, rule-book predictions, AI-written reports">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Astro Agent">
+<title>Astro Agent · KP Jyotish</title>
+<link rel="stylesheet" href="app.css?v=1.6.1">
+</head>
+<body>
+<div class="sky" aria-hidden="true"></div>
+<div id="loading" class="loading"><div class="om">ॐ</div><p>Opening Astro Agent…</p></div>
+<header class="top">
+  <div class="brand" title="Astro Agent">
+    <svg class="wheel" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46"/><circle cx="50" cy="50" r="30"/><g id="spokes"></g><text x="50" y="58" text-anchor="middle">ॐ</text></svg>
+    <div><h1>Astro Agent <span id="ver" class="ver"></span></h1><p>Krishnamurti Paddhati · rule-book astrology</p></div>
+  </div>
+  <div class="topright"><button id="installBtn" class="install" hidden>⤓ Install app</button><div id="person" class="person muted">No chart yet</div></div>
+</header>
+
+<nav class="crumb athome" id="crumb"><button id="goHome">⌂ Home</button><h2 id="crumbTitle">Home</h2></nav>
+
+<div id="iosHint" class="banner" hidden>To install on iPhone: tap the <b>Share</b> button <b>⎋</b>, then <b>Add to Home Screen</b>.</div>
+<div id="update-bar" class="update-bar" hidden><span id="update-text"></span><button id="update-now" class="primary">Update now</button><button id="update-later">Later</button></div>
+<div id="banner" class="banner" hidden></div>
+
+<main>
+<section id="tab-home" class="tab on"></section>
+<section id="tab-parashara" class="tab"></section>
+<section id="tab-ashtaka" class="tab"></section>
+<section id="tab-yogas" class="tab"></section>
+<section id="tab-jaimini" class="tab"></section>
+<section id="tab-bnn" class="tab"></section>
+<section id="tab-nadi" class="tab"></section>
+<section id="tab-numerology" class="tab"></section>
+<section id="tab-matching" class="tab"></section>
+<section id="tab-palm" class="tab"></section>
+<section id="tab-face" class="tab"></section>
+
+<section id="tab-details" class="tab">
+  <div class="grid two">
+    <form id="form" class="card" autocomplete="off">
+      <h2>Native's details</h2>
+      <div class="row">
+        <label>Chart type
+          <select name="kind"><option value="birth">Birth chart</option><option value="horary">Horary (1-249)</option></select>
+        </label>
+        <label class="horary" hidden>Horary number <input name="horary_number" type="number" min="1" max="249"></label>
+      </div>
+      <label>Name <input name="name" placeholder="Full name"></label>
+      <div class="row">
+        <label>Gender <select name="gender"><option value="">Not stated</option><option value="male">Male</option><option value="female">Female</option></select></label>
+        <label>Date <input name="date" type="date" required></label>
+        <label>Time <input name="time" type="time" step="1" required></label>
+      </div>
+      <label class="place">Place of birth
+        <input name="place" placeholder="Start typing a city, e.g. Amritsar">
+        <ul id="placeList" class="suggest" hidden></ul>
+      </label>
+      <div class="row">
+        <label>Latitude <input name="lat" type="number" step="0.0001" required placeholder="31.6340"></label>
+        <label>Longitude <input name="lon" type="number" step="0.0001" required placeholder="74.8723"></label>
+        <label>Time zone <input name="tz" required placeholder="Asia/Kolkata or +05:30"></label>
+      </div>
+      <details class="more"><summary>Options</summary>
+        <label class="check"><input type="checkbox" name="practitioner"> Practitioner mode (show longevity and sensitive textbook rules)</label>
+        <label>Read the chart for <select name="relation">
+          <option value="1">The native</option><option value="3">Younger sibling (3rd)</option><option value="4">Mother (4th)</option>
+          <option value="5">Child (5th)</option><option value="7">Spouse or partner (7th)</option><option value="9">Father (9th)</option>
+          <option value="11">Friend or elder sibling (11th)</option></select></label>
+      </details>
+      <button class="primary" type="submit">Cast the chart</button>
+    </form>
+
+    <div class="card">
+      <h2>Documents</h2>
+      <p class="muted">Add a birth chart, horoscope, notes or any related file: PDF, Word, Excel, PowerPoint, text, HTML, email or a photo. The agent reads it on this computer and fills in what it finds.</p>
+      <label class="drop" id="drop">
+        <input type="file" id="files" multiple hidden>
+        <span>⇪ Drop files here or click to choose</span>
+      </label>
+      <label class="check"><input type="checkbox" id="docAI"> Let AI read images and scans and pick out details</label>
+      <div id="docList"></div>
+      <div id="docFound"></div>
+    </div>
+  </div>
+</section>
+
+<section id="tab-rectify" class="tab">
+  <div class="card">
+    <h2>Correct the birth time from life events</h2>
+    <p class="muted">A few minutes of birth time can change the cusp sub lords and every prediction. List events that really happened; the agent tries every minute around the recorded time and keeps the times whose cusp sub lords promise these events and, where you give a date, whose Dasa – Bhukti – Antara periods were running then (the toolkit's "BTR using Life Events").</p>
+    <p class="muted">It uses the birth details on the Birth details tab. Month and year are enough; an exact date is better. You can also list facts without a date (married, two children, own house): they test the promise only. Three is the minimum; five or more, with some dates, is best.</p>
+    <div id="evRows"></div>
+    <div class="row buttons"><button id="evAdd">+ Add event</button></div>
+    <div class="row">
+      <label>Search ± minutes <select id="evWindow"><option>15</option><option selected>30</option><option>60</option><option>90</option></select></label>
+      <label>Step <select id="evStep"><option value="1" selected>1 minute</option><option value="0.5">30 seconds</option></select></label>
+    </div>
+    <button class="primary" id="evRun">Find the best birth time</button>
+    <div id="evOut"></div>
+  </div>
+</section>
+
+<section id="tab-today" class="tab">
+  <div class="card pc-head">
+    <div class="pc-nav">
+      <button id="pcPrev" aria-label="Previous day">◀</button>
+      <input id="pcDate" type="date">
+      <button id="pcNext" aria-label="Next day">▶</button>
+      <button id="pcToday" class="primary">Today</button>
+    </div>
+    <div class="pc-place">
+      <span id="pcPlaceName" class="muted">Choose a place</span>
+      <label class="place pc-search"><input id="pcPlace" placeholder="Change place: type a city"><ul id="pcPlaceList" class="suggest" hidden></ul></label>
+      <button id="pcHere">📍 My location</button>
+    </div>
+  </div>
+  <div id="pcOut"><p class="muted card">Choose a place to see its Panchangam.</p></div>
+</section>
+
+<section id="tab-chart" class="tab">
+  <div class="grid chart-grid">
+    <div class="card"><div id="svg"></div><p class="muted tap-hint">Tap a planet or a house (I–XII) in the chart to see its details.</p><div id="pick"></div></div>
+    <div class="card">
+      <h2>Running period</h2><div id="running"></div>
+      <h2>Vimshottari Dasa</h2><div id="maha"></div>
+    </div>
+  </div>
+  <div class="card ai-card">
+    <h2>✨ Chart reading</h2>
+    <p class="muted">Your AI writes a plain-language reading of this chart, using only the rule engine's results (every statement cites its rule).</p>
+    <button id="readChart" class="primary">Explain my chart with AI</button>
+    <div id="reading"></div>
+  </div>
+  <div class="card"><h2>Planets</h2><div id="planetTable"></div></div>
+  <div class="grid two">
+    <div class="card"><h2>Houses</h2><div id="cuspTable"></div></div>
+    <div class="card"><h2>Houses ABCD</h2><div id="houseAbcd"></div></div>
+  </div>
+  <div class="grid two">
+    <div class="card"><h2>Significations</h2><div id="sigTable"></div></div>
+    <div class="card"><h2>House activation</h2><div id="levelTable"></div></div>
+  </div>
+  <div class="grid two">
+    <div class="card"><h2>Aspects</h2><div id="aspectTable"></div></div>
+    <div class="card"><h2>Pattern across the cusps</h2><div id="pattern"></div></div>
+  </div>
+  <div class="card"><h2>Bhuktis ahead</h2><div id="bhuktis"></div></div>
+</section>
+
+<section id="tab-predictions" class="tab">
+  <div class="card">
+    <div id="mAreas" class="chips" role="tablist"></div>
+    <div id="mAreaHead"></div>
+    <div class="filters">
+      <input id="mFilter" placeholder="Search within this area…">
+      <select id="mVerdict"><option value="">All verdicts</option></select>
+    </div>
+    <div id="matters"></div>
+  </div>
+</section>
+
+<section id="tab-cusps" class="tab">
+  <div class="cusp-nav" id="cuspNav"></div>
+  <div class="card" id="cuspView"></div>
+</section>
+
+<section id="tab-ask" class="tab">
+  <div class="card">
+    <h2>Ask the agent</h2>
+    <p class="muted">Ask in plain words. The agent finds the matching rules, judges the chain and searches the Dasa periods.</p>
+    <form id="askForm" class="askrow">
+      <input id="question" placeholder="When will I buy a house?  Will I settle abroad?  Is a job change likely?">
+      <label class="check"><input type="checkbox" id="askAI"> Word it with AI</label>
+      <button class="primary">Ask</button>
+    </form>
+    <div id="answer"></div>
+  </div>
+</section>
+
+<section id="tab-timing" class="tab">
+  <div class="grid two">
+    <div class="card">
+      <h2>Time of event</h2>
+      <p class="muted">Uses the ruling planets of this moment, the toolkit's 24-hour / 30-day / one-year logic and the running periods.</p>
+      <label>Matter <select id="tMatter"></select></label>
+      <details class="more"><summary>Question time and place (default: now, birth place)</summary>
+        <div class="row">
+          <label>Date <input id="qDate" type="date"></label><label>Time <input id="qTime" type="time" step="1"></label>
+        </div>
+        <div class="row">
+          <label>Latitude <input id="qLat" type="number" step="0.0001"></label><label>Longitude <input id="qLon" type="number" step="0.0001"></label><label>Time zone <input id="qTz"></label>
+        </div>
+      </details>
+      <button class="primary" id="tRun">Find the time</button>
+      <div id="tOut"></div>
+    </div>
+    <div class="card">
+      <h2>Ruling planets now</h2>
+      <label>Quantum: expected amount (optional) <input id="qAmount" type="number" placeholder="e.g. 100 marks"></label>
+      <button id="rRun">Calculate</button>
+      <div id="rOut"></div>
+    </div>
+  </div>
+</section>
+
+<section id="tab-report" class="tab">
+  <div class="card">
+    <h2>Detailed life report</h2>
+    <p class="muted">The rule engine judges every area of life, then (optionally) your AI writes the commentary from those results only. Open the report and use <b>Print / Save as PDF</b> to keep or share it.</p>
+    <label class="check"><input type="checkbox" id="rAI"> Write the commentary with AI <span id="rAIname" class="muted"></span></label>
+    <label class="check"><input type="checkbox" id="rDocs"> Share uploaded document text with the AI as background</label>
+    <label>Notes, questions or life events for the AI (optional)
+      <textarea id="rNotes" rows="4" placeholder="e.g. Married in 2019. Wants to know about a career change."></textarea></label>
+    <button class="primary" id="rMake">Create report</button>
+    <div id="rStatus"></div>
+    <div id="rLinks" class="links" hidden>
+      <a id="rOpen" target="_blank" rel="noopener">Open report</a>
+      <a id="rPrint" href="#">Print / Save as PDF</a>
+      <a id="rPdf">Download</a>
+    </div>
+  </div>
+</section>
+
+<section id="tab-settings" class="tab">
+  <div class="grid two">
+    <div class="card">
+      <h2>AI provider</h2>
+      <p class="muted">The AI never decides a prediction. It reads documents and turns the rule results into readable commentary. Your key is kept only in this app on this device and is sent only to the provider you choose.</p>
+      <label>Provider <select id="sProvider"></select></label>
+      <label class="custom" hidden>Base URL <input id="sBase" placeholder="https://…/v1"></label>
+      <label>API key <input id="sKey" type="password" autocomplete="off" placeholder="Paste key"></label>
+      <div class="row">
+        <label>Model <input id="sModel" list="sModels"><datalist id="sModels"></datalist></label>
+        <button type="button" id="sList">List models</button>
+      </div>
+      <label>Report language <input id="sLang" placeholder="English, Hindi, Telugu, Tamil…"></label>
+      <div class="row buttons">
+        <button class="primary" id="sSave">Save</button><button id="sTest">Test</button><button id="sForget">Remove key</button>
+      </div>
+      <div id="sOut"></div>
+    </div>
+    <div class="card">
+      <h2>Rule book</h2>
+      <div id="rbState"></div>
+      <div id="rbUnlock" hidden>
+        <p><b>The rules come with this copy, locked.</b> Type the passphrase you were given (once only).</p>
+        <div class="row"><input id="rbPass" type="password" autocomplete="off" placeholder="e.g. abcd-efgh-…"><button id="rbGo" class="primary">Unlock</button></div>
+      </div>
+      <p class="muted">The rules come inside the app, locked. After unlocking they stay on this device.</p>
+      <div id="rbOut"></div>
+    </div>
+    <div class="card">
+      <h2>Updates</h2>
+      <label class="check"><input type="checkbox" id="uAuto"> Tell me when a new version of Astro Agent is available</label>
+      <div class="row buttons"><button id="uCheck">Check now</button></div>
+      <div id="uOut"></div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>Astro Agent runs on this device; only AI requests leave it. Astrology offers perspective, not certainty.</footer>
+<script type="module" src="app.js?v=1.6.1"></script>
+</body>
+</html>
